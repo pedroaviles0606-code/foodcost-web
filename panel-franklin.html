@@ -1,0 +1,1325 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Franklin · Panel de gerencia</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{color-scheme:light;--navy:#1B2A3A;--gold:#B08D3E;--bg:#f6f4ef;--card:#fff;--ink:#1d232b;--mute:#6b7280;--line:#e6e1d6;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--ok:#2e8b57;--warn:#c98a00;--bad:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .marca{font-weight:700;letter-spacing:.06em;font-size:18px}
+header .marca span{color:var(--gold)}
+header .sub{opacity:.75;font-size:13px}
+header .der{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:13px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px}
+button.prim{background:var(--navy);color:#fff;border-color:var(--navy)}
+button.oro{background:var(--gold);color:#fff;border-color:var(--gold)}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+nav{display:flex;gap:4px;padding:0 22px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 14px;white-space:nowrap;color:var(--mute)}
+nav button.on{border-bottom-color:var(--gold);color:var(--navy);font-weight:600}
+.filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 22px}
+.filtros input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.filtros .rapido button{padding:5px 10px;font-size:13px}
+.filtros .info{color:var(--mute);font-size:13px;margin-left:auto}
+main{padding:0 22px 40px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.dos{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 4px;font-size:15px;color:var(--navy)}
+.card .nota{color:var(--mute);font-size:12.5px;margin:2px 0 10px}
+.kpi .l{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-size:26px;font-weight:700;color:var(--navy);margin:2px 0}
+.kpi .d{font-size:12.5px;color:var(--mute)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.chip.ok{background:#e3f3ea;color:var(--ok)}.chip.warn{background:#fbf0d4;color:#8a5d00}.chip.bad{background:#f8e1dd;color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding:7px 8px;cursor:default}
+td{border-bottom:1px solid #f0ece3;padding:7px 8px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+tr.clic{cursor:pointer}tr.clic:hover td{background:#faf7f0}
+.tabla{max-height:520px;overflow:auto}
+.canvas{position:relative;height:300px}
+.buscar{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;width:100%;max-width:320px;margin-bottom:10px}
+.vacio{padding:40px;text-align:center;color:var(--mute)}
+#login{max-width:380px;margin:80px auto}
+#login input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;margin:6px 0 12px}
+.err{color:var(--bad);font-size:13px}
+.carga{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;background:#fdfcf9}
+.carga input{margin-top:8px}
+.log{font-size:13px;color:var(--mute);white-space:pre-wrap;margin-top:8px;max-height:220px;overflow:auto}
+.form2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.form2 label{font-size:12.5px;color:var(--mute)}
+.form2 input{width:100%;font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px}
+.leyenda{display:flex;gap:14px;font-size:12.5px;color:var(--mute);margin-bottom:6px;flex-wrap:wrap}
+.leyenda i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.oculto{display:none!important}
+select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+@media print{nav,.filtros button,header button{display:none}}
+</style>
+</head>
+<body>
+<div id="login" class="card oculto">
+  <h2 style="margin:0 0 4px;color:var(--navy)">FRANKLIN <span style="color:var(--gold)">KITCHEN &amp; BAR</span></h2>
+  <p class="nota" style="color:var(--mute)">Panel de gerencia · ingresa con tu usuario</p>
+  <label>Correo</label><input id="lcorreo" type="email" autocomplete="username">
+  <label>Contraseña</label><input id="lclave" type="password" autocomplete="current-password">
+  <button class="prim" id="lbtn" style="width:100%">Ingresar</button>
+  <p class="err" id="lerr"></p>
+</div>
+
+<div id="app" class="oculto">
+<header>
+  <div><div class="marca">FRANKLIN <span>KITCHEN &amp; BAR</span></div><div class="sub">Panel de gerencia · San Isidro</div></div>
+  <div class="der"><span id="quien"></span><button id="salir">Salir</button></div>
+</header>
+<nav id="tabs"></nav>
+<div class="filtros">
+  <label>Desde <input type="date" id="desde"></label>
+  <label>Hasta <input type="date" id="hasta"></label>
+  <button class="prim" id="ver">Ver</button>
+  <span class="rapido"><button data-r="mes">Último mes cargado</button> <button data-r="7">Últimos 7 días</button> <button data-r="sem">Última semana (lun–dom)</button></span>
+  <span class="info" id="info"></span>
+</div>
+<main id="vista"></main>
+</div>
+
+<script>
+/* Lectura de los archivos de Inforest y del FOOD_COST_FKLN.
+   Funciona en el navegador (XLSX global) y en node (para pruebas). */
+const MESES = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, set: 9, sep: 9, oct: 10, nov: 11, dic: 12 };
+
+function grilla(XLSX, ws) {
+  if (!ws || !ws['!ref']) return [];
+  const rg = XLSX.utils.decode_range(ws['!ref']);
+  const out = [];
+  for (let r = 0; r <= rg.e.r; r++) {
+    const fila = [];
+    for (let c = 0; c <= rg.e.c; c++) {
+      const cel = ws[XLSX.utils.encode_cell({ r, c })];
+      fila.push(cel ? cel.v : null);
+    }
+    out.push(fila);
+  }
+  return out;
+}
+const vacio = (v) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+const txt = (v) => (vacio(v) ? null : String(v).trim());
+const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const pad = (v) => { const s = txt(v); return s && /^\d+$/.test(s) ? s.padStart(5, '0') : s; };
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+function familia(grupo, subgrupo) {
+  const g = String(grupo || ''), s = String(subgrupo || '');
+  if (g === 'Carta Rappi') return 'Rappi';
+  if (g === 'Hotel y promociones' || g === 'Promociones') return 'No evaluado';
+  if (s === 'Adicionales' || s === 'Mascotas') return 'No evaluado';
+  if (s.startsWith('Breakfast') || s.startsWith('Desayuno')) return 'Desayunos';
+  if (s.startsWith('Entrada')) return 'Entradas';
+  if (s.startsWith('Fondos')) return 'Fondos';
+  if (s === 'Desserts') return 'Postres';
+  if (g === 'Bebidas s/alcohol') return 'Bebidas sin alcohol';
+  if (g === 'Licores y cocteles' || g === 'Vinos y espumantes') return 'Bebidas con alcohol';
+  return 'No evaluado';
+}
+
+/* Analítico de Productos por Meseros (un día o el mes completo) */
+function leerMeseros(XLSX, wb) {
+  const g = grilla(XLSX, wb.Sheets[wb.SheetNames[0]]);
+  let titulo = null;
+  for (const f of g.slice(0, 6)) for (const v of f) if (typeof v === 'string' && /Del \d\d\/\w+\/\d{4}/.test(v)) titulo = v;
+  if (!titulo || !g.some((f) => String(f[2] || '').includes('Analítico de Productos por Meseros')))
+    throw new Error('No parece el reporte "Analítico de Productos por Meseros" de Inforest.');
+  const m = titulo.match(/Del (\d\d)\/(\w+)\/(\d{4}).*?Al (\d\d)\/(\w+)\/(\d{4})/);
+  const desde = iso(m[3], MESES[m[2].toLowerCase()], m[1]);
+  const hasta0 = new Date(Date.UTC(+m[6], MESES[m[5].toLowerCase()] - 1, +m[4]));
+  hasta0.setUTCDate(hasta0.getUTCDate() - 1); // el día operativo termina 05:59 del día siguiente
+  const hasta = hasta0.toISOString().slice(0, 10);
+  const saltar = new Set(['Grupo', 'INFOREST', 'Operadora A & B S.A.C.', 'Franklin San Isidro', 'Total']);
+  const productos = [], meseros = [];
+  let mesero = null;
+  for (const f of g) {
+    const c1 = txt(f[1]);
+    if (c1 === 'Mesero:') { mesero = txt(f[2]); meseros.push({ mesero, comensales: num(f[5]), pedidos: num(f[7]) }); continue; }
+    if (!c1 || saltar.has(c1) || c1.startsWith('Ticket promedio')) continue;
+    if (mesero && !vacio(f[2]) && !vacio(f[3])) {
+      productos.push({ mesero, grupo: c1, subgrupo: txt(f[2]), producto: txt(f[3]), tipo: txt(f[4]),
+        familia: familia(c1, txt(f[2])), cantidad: num(f[6]), neto: num(f[7]) });
+    }
+  }
+  // juntar filas repetidas (saltos de página)
+  const mp = new Map();
+  for (const p of productos) {
+    const k = [p.mesero, p.grupo, p.subgrupo, p.producto, p.tipo].join('|');
+    const a = mp.get(k); if (a) { a.cantidad += p.cantidad; a.neto += p.neto; } else mp.set(k, { ...p });
+  }
+  const mm = new Map();
+  for (const x of meseros) { const a = mm.get(x.mesero); if (a) { a.comensales += x.comensales; a.pedidos += x.pedidos; } else mm.set(x.mesero, { ...x }); }
+  return { desde, hasta, productos: [...mp.values()], meseros: [...mm.values()] };
+}
+
+/* FOOD_COST_FKLN: recetas, carta del mes e insumos de cada ficha */
+function leerFoodCost(XLSX, wb) {
+  const res = grilla(XLSX, wb.Sheets['RESUMEN']);
+  if (!res.length) throw new Error('No encuentro la hoja RESUMEN del archivo de food cost.');
+  let st = -1; res.forEach((f, i) => { if (f[0] === 'N°') st = i; });
+  const recetas = new Map();
+  for (const f of res.slice(st + 1)) {
+    if (vacio(f[3]) || vacio(f[4])) continue;
+    const codigo = pad(f[3]);
+    recetas.set(codigo, { codigo, area: txt(f[1]), familia: txt(f[2]), receta: txt(f[4]), costo: num(f[5]), precio: num(f[6]), en_carta: txt(f[12]) === 'Sí' });
+  }
+  const hojaCarta = wb.SheetNames.filter((n) => /^CARTA /i.test(n) && !/ACTUAL/i.test(n)).pop();
+  const carta = [];
+  if (hojaCarta) {
+    const c = grilla(XLSX, wb.Sheets[hojaCarta]);
+    const h = c.findIndex((f) => f[0] === 'N°');
+    for (const f of c.slice(h + 1)) {
+      if (typeof f[0] !== 'number') continue;
+      carta.push({ n: f[0], seccion: txt(f[1]), producto: txt(f[2]), precio_carta: num(f[3]), codigo: pad(f[4]),
+        receta_inforest: txt(f[5]), precio_inforest: num(f[6]), costo: num(f[8]), estado: txt(f[11]) });
+    }
+  }
+  const insumos = [];
+  for (const [hoja, area, cc] of [['RECETARIO COCINA', 'Cocina', 0], ['RECETARIO BAR', 'Bar', 1]]) {
+    const d = grilla(XLSX, wb.Sheets[hoja]);
+    let codigo = null, plato = null;
+    for (let i = 0; i < d.length; i++) {
+      const v = d[i][cc];
+      if (v === 'Código') { codigo = pad(d[i][cc + 1]); plato = txt(d[i - 1][cc]); }
+      else if (v === 'Vajilla / plato') codigo = null;
+      else if (codigo && typeof v === 'number' && typeof d[i][cc + 1] === 'string' && d[i][cc + 1] !== 'Insumo') {
+        insumos.push({ codigo, plato, area, insumo: txt(d[i][cc + 1]), cantidad: num(d[i][cc + 2]), unidad: txt(d[i][cc + 3]), costo: num(d[i][cc + 7]) });
+      }
+    }
+  }
+  return { recetas: [...recetas.values()], carta, hojaCarta, insumos };
+}
+
+if (typeof module !== 'undefined') module.exports = { leerMeseros, leerFoodCost, familia };
+
+/* Proyección semanal de ventas por producto (mismo método que el Excel de Pedro)
+   promedio diario ponderado (4-3-2-1 de las 4 semanas previas al sábado de corte)
+   × índice del día de su familia × ajuste del área × factor alcohol × disponibilidad de postres de horno
+   + pedidos especiales. */
+const P_ISO = (d) => d.toISOString().slice(0, 10);
+const P_ADD = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return P_ISO(d); };
+const P_DOW = (iso) => { const w = new Date(iso + 'T12:00:00Z').getUTCDay(); return w === 0 ? 7 : w; }; // 1=lun … 7=dom
+const P_SERIAL = (n) => P_ISO(new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 864e5));
+const P_MES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+function P_fechaLarga(s) { const m = String(s || '').match(/(\d{1,2}) de (\w+) de (\d{4})/i); return m ? `${m[3]}-${String(P_MES[m[2].toLowerCase()]).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; }
+const P_num = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : 0; };
+const P_txt = (v) => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).trim());
+
+/* Área y familia de un producto nuevo según Inforest */
+function areaDeProducto(grupo, subgrupo) {
+  const g = String(grupo || ''), s = String(subgrupo || '');
+  if (g === 'Vinos y espumantes') return 'CAVA';
+  if (g === 'Bebidas s/alcohol' || g === 'Licores y cocteles') return 'BAR';
+  if (g === 'Carta Rappi') return /Bebida/i.test(s) ? 'BAR' : 'COCINA';
+  return 'COCINA';
+}
+const EXCLUIR_SUBGRUPOS = /Mascotas|Cortes/i;
+const EXCLUIR_GRUPOS = new Set(['Hotel y promociones', 'Promociones']);
+const SALVAVIDAS = /Salvavidas/i;
+function cuentaParaProyeccion(grupo, subgrupo, producto) {
+  if (SALVAVIDAS.test(producto || '')) return true;
+  if (EXCLUIR_GRUPOS.has(grupo)) return false;
+  if (EXCLUIR_SUBGRUPOS.test(subgrupo || '')) return false;
+  return true;
+}
+
+/* Lee un archivo FKLN_Proyeccion_Ventas_GRAL_*.xlsx */
+function leerArchivoProyeccion(XLSX, wb) {
+  const hoja = (n) => XLSX.utils.sheet_to_json(wb.Sheets[n] || {}, { header: 1, defval: null, raw: true });
+  const pr = hoja('Proyección');
+  if (!pr.length) throw new Error('No encuentro la pestaña "Proyección".');
+  const hi = pr.findIndex((r) => r[0] === 'ÁREA' && r[2] === 'PRODUCTO');
+  const H = pr[hi];
+  const fechas = [];
+  for (let c = 4; c < H.length; c++) { const f = P_fechaLarga(H[c]); if (f) fechas.push([c, f]); else break; }
+  if (fechas.length !== 7) throw new Error('No encuentro los 7 días de la semana en la pestaña Proyección.');
+  const cAreaProd = H.findIndex((v) => /ÁREA DE PRODUCCIÓN/i.test(String(v || '')));
+  const cNota = H.findIndex((v) => String(v || '').trim() === 'NOTA');
+  const productos = [], proyeccion = [];
+  for (const r of pr.slice(hi + 1)) {
+    const producto = P_txt(r[2]); if (!producto || !P_txt(r[0])) continue;
+    productos.push({ producto, area: P_txt(r[0]), familia: P_txt(r[1]), alcohol: P_txt(r[3]) === 'Sí',
+      area_prod: cAreaProd >= 0 ? P_txt(r[cAreaProd]) : null, postre_horno: cNota >= 0 && /horno/i.test(String(r[cNota] || '')) });
+    for (const [c, f] of fechas) { const u = P_num(r[c]); if (u) proyeccion.push({ producto, fecha: f, unidades: u }); }
+  }
+  // Historia
+  const h = hoja('Historia');
+  const hh = h.findIndex((r) => r[0] === 'ÁREA' && r[2] === 'PRODUCTO');
+  const filaFechas = h.findIndex((r) => r[3] === 'Fecha');
+  const cols = [];
+  for (let c = 4; c < h[filaFechas].length; c++) { const v = h[filaFechas][c]; if (typeof v === 'number') cols.push([c, P_SERIAL(v)]); }
+  const cBase = h[hh].findIndex((v) => /BASE DE C/i.test(String(v || '')));
+  const cRes = h[hh].findIndex((v) => /FUERA DE LA BASE|RESERVA/i.test(String(v || '')));
+  const historia = [], atipicos = [], base = {};
+  const corte = cols[cols.length - 1][1];
+  for (const r of h.slice(hh + 1)) {
+    const producto = P_txt(r[2]); if (!producto) continue;
+    if (cBase >= 0) base[producto] = P_txt(r[cBase]);
+    for (const [c, f] of cols) { const u = P_num(r[c]); if (u) historia.push({ fecha: f, producto, cantidad: u }); }
+    if (cRes >= 0 && P_num(r[cRes])) atipicos.push({ producto, fecha: corte, cantidad: P_num(r[cRes]) });
+  }
+  productos.forEach((p) => { if (base[p.producto]) p.base = base[p.producto]; });
+  // días no válidos (Índices filas 4 y 5)
+  const ix = hoja('Índices');
+  const fC = ix.findIndex((r) => /Día válido Cocina/i.test(String(r[1] || '')));
+  const fB = ix.findIndex((r) => /Día válido Bar/i.test(String(r[1] || '')));
+  const noValidos = [];
+  cols.forEach(([, f], k) => {
+    const c = 3 + k;
+    const coc = fC >= 0 && ix[fC][c] === 0, bar = fB >= 0 && ix[fB][c] === 0;
+    if (coc) noValidos.push({ fecha: f, area: 'COCINA' });
+    if (bar) noValidos.push({ fecha: f, area: 'BAR_CAVA' });
+  });
+  // parámetros
+  const pa = hoja('Parámetros');
+  const fila = (re) => { const r = pa.find((x) => re.test(String(x[1] || '')) || re.test(String(x[0] || ''))); return r ? r.slice(2, 9).map((v) => P_num(v) || 0) : null; };
+  const params = {
+    seProyectaComo: fila(/Se proyecta como/i) || [1, 2, 3, 4, 5, 6, 7],
+    factorAlcohol: fila(/Factor bebidas CON alcohol/i) || Array(7).fill(1),
+    ajuste: { COCINA: fila(/^COCINA$/) || Array(7).fill(1), BAR: fila(/^BAR$/) || Array(7).fill(1), CAVA: fila(/^CAVA$/) || Array(7).fill(1) },
+    horno: fila(/Key Lime/i) || Array(7).fill(1),
+  };
+  const especiales = [];
+  const fe = pa.findIndex((r) => r[1] === 'PRODUCTO' && r[2] === 'FECHA');
+  if (fe >= 0) for (const r of pa.slice(fe + 1)) {
+    if (!P_txt(r[1]) || !r[2] || !P_num(r[3])) continue;
+    especiales.push({ producto: P_txt(r[1]), fecha: typeof r[2] === 'number' ? P_SERIAL(r[2]) : String(r[2]).slice(0, 10), cantidad: P_num(r[3]) });
+  }
+  const enArchivo = [];
+  for (const n of ['COCINA', 'BAR', 'CAVA']) for (const r of hoja(n)) if (P_txt(r[2]) && typeof r[3] === 'number' && typeof r[10] === 'number') enArchivo.push(P_txt(r[2]));
+  return { enArchivo, semana: fechas[0][1], fechas: fechas.map((x) => x[1]), corte, productos, proyeccion, historia, atipicos, noValidos, params, especiales };
+}
+
+/* Motor. unidades: Map fecha -> Map producto -> cantidad (desde el primer día de historia hasta el corte) */
+function calcularProyeccion({ productos, unidades, noValidos, atipicos, params, especiales, semana }) {
+  const corte = P_ADD(semana, -2);
+  const fechasHist = [...unidades.keys()].filter((f) => f <= corte).sort();
+  const nv = new Set(noValidos.map((x) => x.fecha + '|' + x.area));
+  const peso = (f) => { const d = Math.round((new Date(corte) - new Date(f)) / 864e5); return d < 0 || d > 27 ? 0 : 4 - Math.floor(d / 7); };
+  const sumW = 70;
+  const atip = new Map(); (atipicos || []).forEach((a) => atip.set(a.producto, (atip.get(a.producto) || 0) + a.cantidad * peso(a.fecha)));
+  // promedio ponderado
+  const prom = new Map();
+  for (const p of productos) {
+    let s = 0;
+    for (const f of fechasHist) { const w = peso(f); if (w) s += w * (unidades.get(f).get(p.producto) || 0); }
+    prom.set(p.producto, (s - (atip.get(p.producto) || 0)) / sumW);
+  }
+  // índices por área|familia
+  const fam = new Map(); productos.forEach((p) => { const k = p.area + '|' + p.familia; if (!fam.has(k)) fam.set(k, []); fam.get(k).push(p.producto); });
+  const idx = new Map();
+  for (const [k, prods] of fam) {
+    const area = k.split('|')[0];
+    const porDow = Array.from({ length: 8 }, () => []); const todos = [];
+    for (const f of fechasHist) {
+      if (nv.has(f + '|' + (area === 'COCINA' ? 'COCINA' : 'BAR_CAVA'))) continue;
+      const m = unidades.get(f); let s = 0; for (const pr of prods) s += m.get(pr) || 0;
+      porDow[P_DOW(f)].push(s); todos.push(s);
+    }
+    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+    const base = avg(todos);
+    idx.set(k, [0, 1, 2, 3, 4, 5, 6, 7].map((d) => { const v = avg(porDow[d]) / base; return isFinite(v) ? v : 1; }));
+  }
+  const dias = Array.from({ length: 7 }, (_, i) => P_ADD(semana, i));
+  const esp = new Map(); (especiales || []).forEach((e) => { const k = e.producto + '|' + e.fecha; esp.set(k, (esp.get(k) || 0) + e.cantidad); });
+  const filas = productos.map((p) => {
+    const ix = idx.get(p.area + '|' + p.familia);
+    const u = dias.map((f, i) => {
+      const comoDia = params.seProyectaComo[i] || P_DOW(f);
+      let v = prom.get(p.producto) * ix[comoDia] * ((params.ajuste[p.area] || [])[i] ?? 1);
+      if (p.alcohol) v *= params.factorAlcohol[i] ?? 1;
+      if (p.postre_horno) v *= params.horno[i] ?? 1;
+      return v + (esp.get(p.producto + '|' + f) || 0);
+    });
+    return { ...p, dias: u, total: u.reduce((a, b) => a + b, 0), promedio: prom.get(p.producto) };
+  });
+  return { semana, corte, dias, filas };
+}
+
+if (typeof module !== 'undefined') module.exports = { leerArchivoProyeccion, calcularProyeccion, areaDeProducto, cuentaParaProyeccion, P_ADD, P_DOW };
+
+/* ---------- Comprobación: proyección congelada vs venta real ---------- */
+const AREAS_PROD = ['FRÍOS', 'PLANCHA', 'GUARNICIONES', 'CALIENTES', 'LÍNEA', 'PASTELERÍA', 'SALÓN'];
+const grupoDe = (p) => (p.area === 'COCINA' ? 'Cocina' : p.area === 'CAVA' ? 'Cava' : p.alcohol ? 'Bar con alcohol' : 'Bar sin alcohol');
+const GRUPOS = ['Cocina', 'Bar sin alcohol', 'Bar con alcohol', 'Cava'];
+/* proy: [{producto, fecha, unidades}] ; real: Map producto -> Map fecha -> cantidad ; maestro: Map producto -> {area, alcohol, area_prod} */
+function comprobar({ proy, real, maestro, dias, metaDe, enArchivo }) {
+  const lista = new Map();
+  for (const r of proy) {
+    if (!lista.has(r.producto)) lista.set(r.producto, Array(7).fill(0));
+    const i = dias.indexOf(r.fecha); if (i >= 0) lista.get(r.producto)[i] += +r.unidades;
+  }
+  const info = (p) => maestro.get(p) || metaDe(p);
+  const filas = [];
+  for (const [p, raw] of lista) {
+    const tot = Math.round(raw.reduce((a, b) => a + b, 0));
+    if (enArchivo ? !enArchivo.has(p) : tot < 1) continue;
+    const m = info(p); const rv = dias.map((f) => (real.get(p) && real.get(p).get(f)) || 0);
+    filas.push({ producto: p, grupo: grupoDe(m), area_prod: m.area_prod || '', proy: raw.map(Math.round), real: rv, p: tot, v: rv.reduce((a, b) => a + b, 0) });
+  }
+  const enLista = new Set(filas.map((f) => f.producto));
+  const fuera = {}; GRUPOS.forEach((g) => (fuera[g] = { productos: 0, vendido: 0 }));
+  for (const [p, m] of real) { if (enLista.has(p)) continue; const v = [...m.values()].reduce((a, b) => a + b, 0); if (v <= 0) continue; const g = grupoDe(info(p)); fuera[g].productos++; fuera[g].vendido += v; }
+  const acierto = (p, v) => (v > 0 ? Math.max(0, 1 - Math.abs(v - p) / v) : null);
+  const resumen = (fs) => { const p = fs.reduce((a, f) => a + f.p, 0), v = fs.reduce((a, f) => a + f.v, 0), abs = fs.reduce((a, f) => a + Math.abs(f.v - f.p), 0);
+    return { p, v, dif: v - p, pdif: v ? (v - p) / v : null, acierto: acierto(p, v), plato: v ? Math.max(0, 1 - abs / v) : null }; };
+  const grupos = GRUPOS.map((g) => ({ grupo: g, ...resumen(filas.filter((f) => f.grupo === g)) }));
+  const total = { grupo: 'TOTAL FKLN', ...resumen(filas) };
+  const areas = AREAS_PROD.map((a) => { const r = resumen(filas.filter((f) => f.grupo === 'Cocina' && f.area_prod.toUpperCase().includes(a))); return { area: a, ...r, acierto: r.v < 20 ? null : r.acierto }; });
+  const porDia = dias.map((f, i) => { const p = filas.reduce((a, x) => a + x.proy[i], 0), v = filas.reduce((a, x) => a + x.real[i], 0); return { fecha: f, p, v, acierto: acierto(p, v) }; });
+  return { filas, grupos, total, areas, porDia, fuera };
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, { comprobar, grupoDe, GRUPOS, AREAS_PROD });
+
+/* ====== Utilidades comunes ====== */
+async function todo(tabla, cols, filtro) {
+  const out = []; let i = 0;
+  for (;;) {
+    let q = sb.from(tabla).select(cols).range(i, i + 999);
+    if (filtro) q = filtro(q);
+    const { data, error } = await q; if (error) throw error;
+    out.push(...data); if (data.length < 1000) break; i += 1000;
+  }
+  return out;
+}
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const DIAS_L = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const fLarga = (iso) => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
+const calor = (v, max) => { if (!max || v == null || !isFinite(v)) return ''; const t = Math.max(0, Math.min(1, v / max)); return `background:rgba(37,125,224,${(0.08 + t * 0.55).toFixed(2)})`; };
+function parsearLineas(txt) { // "producto; dd/mm/aaaa; cantidad"
+  const out = [];
+  for (const ln of String(txt || '').split(/\n/)) {
+    const p = ln.split(/[;\t]/).map((x) => x.trim()); if (p.length < 3 || !p[0]) continue;
+    const m = p[1].match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) continue;
+    out.push({ producto: p[0], fecha: `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`, cantidad: +String(p[2]).replace(',', '.') || 0 });
+  }
+  return out;
+}
+
+/* ====== PROYECCIÓN ====== */
+let PX = { semanas: null, sel: null, maestro: null };
+async function vProyeccion(v) {
+  v.innerHTML = '<div class="card vacio">Cargando proyecciones…</div>';
+  const { data: sem, error } = await sb.from('fk_proyecciones').select('semana,corte,creado,origen,notas,resumen,params').order('semana', { ascending: false });
+  if (error) { v.innerHTML = `<div class="card vacio">${esc(error.message)}</div>`; return; }
+  PX.semanas = sem;
+  const admin = perfil.rol === 'admin';
+  if (!sem.length && !admin) { v.innerHTML = '<div class="card vacio">Todavía no hay proyecciones cargadas.</div>'; return; }
+  if (!PX.sel || !sem.find((s) => s.semana === PX.sel)) PX.sel = sem[0]?.semana || null;
+  const evo = [...sem].filter((s) => s.resumen).reverse();
+  v.innerHTML = `
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <h3 style="margin:0">Proyección de la semana</h3>
+    <select id="psem">${sem.map((s) => `<option value="${s.semana}" ${s.semana === PX.sel ? 'selected' : ''}>${fdate(s.semana)} al ${fdate(addDays(s.semana, 6))}</option>`).join('')}</select>
+    ${admin ? '<button class="oro" id="pnueva">+ Nueva proyección</button>' : ''}
+  </div><p class="nota">Unidades por plato y bebida de lunes a domingo, para los pedidos de Cocina, Bar y Cava. Base: venta de las 4 semanas anteriores (pesos 4-3-2-1) × patrón de cada día de la semana.</p></div>
+  <div id="pnew"></div>
+  ${evo.length ? `<div class="card" style="margin-top:14px"><h3>Acierto semana a semana</h3><p class="nota">% de acierto del total de cada grupo frente a lo vendido.</p>
+    ${leyenda([{ label: 'Total FKLN' }, { label: 'Cocina' }, { label: 'Bar' }])}<div class="canvas" style="height:240px"><canvas id="cevo"></canvas></div></div>` : ''}
+  <div id="pcomp"></div><div id="pdet"></div>`;
+  if (evo.length) {
+    const bar = (r) => { const a = r.grupos.filter((g) => g.grupo.startsWith('Bar')); const p = a.reduce((s, g) => s + g.p, 0), vv = a.reduce((s, g) => s + g.v, 0); return vv ? Math.max(0, 1 - Math.abs(vv - p) / vv) : null; };
+    linea('cevo', evo.map((s) => fdate(s.semana)), [{ label: 'Total FKLN', data: evo.map((s) => s.resumen.total.acierto) },
+      { label: 'Cocina', data: evo.map((s) => s.resumen.grupos.find((g) => g.grupo === 'Cocina')?.acierto) }, { label: 'Bar', data: evo.map((s) => bar(s.resumen)) }], { pct: true });
+  }
+  $('#psem') && ($('#psem').onchange = (e) => { PX.sel = e.target.value; pintar(); });
+  if (admin) $('#pnueva').onclick = () => formNueva();
+  if (PX.sel) await verSemana(PX.sel);
+}
+
+async function cargarMaestro() {
+  if (!PX.maestro) { const m = await todo('fk_proy_productos', '*'); PX.maestro = new Map(m.map((p) => [p.producto, p])); }
+  return PX.maestro;
+}
+const metaFn = (meta) => (p) => { const m = meta.get(p) || {}; return { producto: p, area: areaDeProducto(m.grupo, m.subgrupo), familia: m.subgrupo || 'Otros', alcohol: ['Licores y cocteles', 'Vinos y espumantes'].includes(m.grupo), area_prod: '', postre_horno: false }; };
+
+async function verSemana(semana) {
+  const cont = $('#pdet'), comp = $('#pcomp');
+  cont.innerHTML = '<div class="card vacio">Cargando…</div>';
+  const dias = Array.from({ length: 7 }, (_, i) => addDays(semana, i));
+  const [det, maestro, uni, hot] = await Promise.all([
+    todo('fk_proy_detalle', 'producto,fecha,unidades', (q) => q.eq('semana', semana)),
+    cargarMaestro(),
+    sb.rpc('fk_unidades', { desde: semana, hasta: dias[6] }),
+    sb.from('fk_hotel_desayunos').select('fecha,pax').gte('fecha', addDays(semana, -30)).lte('fecha', dias[6]),
+  ]);
+  const meta = new Map((uni.data?.meta || []).map(([p, g, s]) => [p, { grupo: g, subgrupo: s }]));
+  const metaDe = metaFn(meta);
+  const info = (p) => maestro.get(p) || metaDe(p);
+  const sel = PX.semanas.find((s) => s.semana === semana);
+  // tabla de la proyección
+  const porProd = new Map();
+  det.forEach((r) => { if (!porProd.has(r.producto)) porProd.set(r.producto, Array(7).fill(0)); const i = dias.indexOf(r.fecha); if (i >= 0) porProd.get(r.producto)[i] += +r.unidades; });
+  const enArch = sel?.params?.enArchivo ? new Set(sel.params.enArchivo) : null;
+  const filas = [...porProd].map(([p, d]) => { const m = info(p); return { producto: p, familia: m.familia, grupo: grupoDe(m), area_prod: m.area_prod || '', d: d.map(Math.round), tot: Math.round(d.reduce((a, b) => a + b, 0)) }; })
+    .filter((f) => (enArch ? enArch.has(f.producto) : f.tot >= 1));
+  // desayunos del hotel (promedio del mismo día de la semana en las 4 semanas previas)
+  const hp = (hot.data || []).filter((h) => h.fecha < semana);
+  const hotel = dias.map((f) => { const a = hp.filter((h) => dow(h.fecha) === dow(f)).slice(-4); return a.length ? Math.round(a.reduce((s, h) => s + +h.pax, 0) / a.length) : null; });
+  PX.actual = { semana, dias, filas, hotel, notas: sel?.notas };
+  const tabla = (titulo, fs, porArea) => {
+    if (!fs.length) return '';
+    let body = '';
+    if (porArea) {
+      for (const a of AREAS_PROD) {
+        const g = fs.filter((f) => (f.area_prod || 'SIN ÁREA').toUpperCase().split('/')[0].trim() === a).sort((x, y) => y.tot - x.tot);
+        if (!g.length) continue;
+        body += `<tr><td colspan="${10}" style="font-weight:700;color:var(--navy);padding-top:12px">${a}</td></tr>` + g.map(fila).join('');
+      }
+      const sin = fs.filter((f) => !AREAS_PROD.includes((f.area_prod || '').toUpperCase().split('/')[0].trim())).sort((x, y) => y.tot - x.tot);
+      if (sin.length) body += `<tr><td colspan="10" style="font-weight:700;color:var(--navy);padding-top:12px">OTROS / SIN ÁREA</td></tr>` + sin.map(fila).join('');
+    } else body = fs.sort((x, y) => y.tot - x.tot).map(fila).join('');
+    const tot = dias.map((_, i) => fs.reduce((s, f) => s + f.d[i], 0));
+    return `<div class="card" style="margin-top:14px"><h3>${titulo}</h3><div class="tabla"><table><tr><th>Producto</th>${dias.map((f) => `<th class="n">${DIAS_L[dow(f) === 0 ? 6 : dow(f) - 1]} ${fdate(f)}</th>`).join('')}<th class="n">Semana</th></tr>${body}
+      <tr class="tot"><td>Total</td>${tot.map((t) => `<td class="n">${N(t)}</td>`).join('')}<td class="n">${N(tot.reduce((a, b) => a + b, 0))}</td></tr></table></div></div>`;
+  };
+  function fila(f) { return `<tr><td>${esc(f.producto)}${f.area_prod.includes('/') ? ` <span class="nota">(${esc(f.area_prod)})</span>` : ''}</td>${f.d.map((x) => `<td class="n">${x || ''}</td>`).join('')}<td class="n"><b>${f.tot}</b></td></tr>`; }
+  const coc = filas.filter((f) => f.grupo === 'Cocina'), bs = filas.filter((f) => f.grupo === 'Bar sin alcohol'), bc = filas.filter((f) => f.grupo === 'Bar con alcohol'), cv = filas.filter((f) => f.grupo === 'Cava');
+  cont.innerHTML = `<div class="card" style="margin-top:14px"><h3>Archivos para cada jefatura</h3><p class="nota">Solo unidades, redondeadas por día. ${sel?.notas ? esc(sel.notas) : ''}</p>
+     <button class="prim" data-x="COCINA">Descargar Cocina</button> <button class="prim" data-x="BAR">Descargar Bar</button> <button class="prim" data-x="CAVA">Descargar Cava</button> <button data-x="TODO">Descargar todo</button></div>
+    ${hotel.some((x) => x != null) ? `<div class="card" style="margin-top:14px"><h3>Desayunos de huéspedes del hotel (aparte)</h3><p class="nota">Promedio del mismo día en las últimas semanas. No entra en la comprobación.</p>
+      <table><tr>${dias.map((f) => `<th class="n">${DIAS_L[(dow(f) + 6) % 7]} ${fdate(f)}</th>`).join('')}<th class="n">Semana</th></tr><tr>${hotel.map((x) => `<td class="n">${x ?? '—'}</td>`).join('')}<td class="n"><b>${hotel.reduce((a, b) => a + (b || 0), 0)}</b></td></tr></table></div>` : ''}
+    ${tabla('Cocina — por área de producción', coc, true)}${tabla('Bar — bebidas sin alcohol', bs)}${tabla('Bar — bebidas con alcohol', bc)}${tabla('Cava — vinos y espumantes', cv)}`;
+  cont.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => descargarJefatura(b.dataset.x)));
+  // comprobación
+  const fv = new Set(uni.data?.fechas_ventas || []);
+  const cargados = dias.filter((f) => fv.has(f)).length;
+  if (!cargados) { comp.innerHTML = `<div class="card" style="margin-top:14px"><h3>Comprobación</h3><p class="nota">Aparece cuando subas la venta de los días de esta semana.</p></div>`; return; }
+  const real = new Map();
+  (uni.data.u || []).forEach(([f, p, c]) => { if (!dias.includes(f) || !fv.has(f)) return; if (!real.has(p)) real.set(p, new Map()); real.get(p).set(f, (real.get(p).get(f) || 0) + +c); });
+  const proy = det.filter((r) => fv.has(r.fecha));
+  const r = comprobar({ proy, real, maestro, dias, metaDe, enArchivo: enArch });
+  if (cargados === 7 && perfil.rol === 'admin') {
+    const resumen = { grupos: r.grupos, total: r.total, areas: r.areas, porDia: r.porDia, fuera: r.fuera };
+    if (JSON.stringify(resumen) !== JSON.stringify(sel.resumen)) { await sb.from('fk_proyecciones').update({ resumen }).eq('semana', semana); sel.resumen = resumen; }
+  }
+  const pct = (x) => (x == null ? '—' : `<span class="chip ${x >= 0.9 ? 'ok' : x >= 0.75 ? 'warn' : 'bad'}">${P(x)}</span>`);
+  const desv = [...r.filas].sort((a, b) => Math.abs(b.v - b.p) - Math.abs(a.v - a.p)).slice(0, 25);
+  comp.innerHTML = `<div class="card" style="margin-top:14px"><h3>Comprobación: proyectado vs. vendido</h3>
+    <p class="nota">${cargados < 7 ? `Van ${cargados} de 7 días cargados: se compara solo lo que ya pasó. ` : ''}Diferencia = vendido − proyectado. % acierto = 100% − % de diferencia. "Plato a plato" mide cuánto se acertó en cada producto (sin que se compensen unos con otros).</p>
+    <table><tr><th>Grupo</th><th class="n">Proyectado</th><th class="n">Vendido</th><th class="n">Diferencia</th><th class="n">% acierto</th><th class="n">Plato a plato</th><th class="n">Fuera de la lista</th></tr>
+    ${r.grupos.map((g) => `<tr><td>${g.grupo}</td><td class="n">${N(g.p)}</td><td class="n">${N(g.v, 1)}</td><td class="n">${N(g.dif, 1)}</td><td class="n">${pct(g.acierto)}</td><td class="n">${P(g.plato)}</td><td class="n">${r.fuera[g.grupo].productos} prod. · ${N(r.fuera[g.grupo].vendido)} und.</td></tr>`).join('')}
+    <tr class="tot"><td>Total FKLN</td><td class="n">${N(r.total.p)}</td><td class="n">${N(r.total.v, 1)}</td><td class="n">${N(r.total.dif, 1)}</td><td class="n">${pct(r.total.acierto)}</td><td class="n">${P(r.total.plato)}</td><td></td></tr></table></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Cocina por área de producción</h3><p class="nota">Los platos compartidos suman en ambas áreas. Con menos de 20 unidades vendidas no se calcula el %.</p><table><tr><th>Área</th><th class="n">Proyectado</th><th class="n">Vendido</th><th class="n">% acierto</th></tr>
+      ${r.areas.map((a) => `<tr><td>${a.area}</td><td class="n">${N(a.p)}</td><td class="n">${N(a.v, 1)}</td><td class="n">${pct(a.acierto)}</td></tr>`).join('')}</table></div>
+    <div class="card"><h3>Por día (total FKLN)</h3>${leyenda([{ label: 'Proyectado', color: '#B08D3E', dash: [6, 4] }, { label: 'Vendido' }])}<div class="canvas" style="height:220px"><canvas id="cpd"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Los productos con más desvío</h3><div class="tabla"><table><tr><th>Producto</th><th>Grupo</th><th class="n">Proyectado</th><th class="n">Vendido</th><th class="n">Diferencia</th></tr>
+    ${desv.map((f) => `<tr><td>${esc(f.producto)}</td><td>${f.grupo}</td><td class="n">${N(f.p)}</td><td class="n">${N(f.v, 1)}</td><td class="n">${f.v - f.p > 0 ? '+' : ''}${N(f.v - f.p, 1)}</td></tr>`).join('')}</table></div></div>`;
+  linea('cpd', r.porDia.map((d) => `${DIAS_L[(dow(d.fecha) + 6) % 7]} ${fdate(d.fecha)}`), [{ label: 'Proyectado', data: r.porDia.map((d) => (fv.has(d.fecha) ? d.p : null)), color: '#B08D3E', dash: [6, 4] }, { label: 'Vendido', data: r.porDia.map((d) => (fv.has(d.fecha) ? d.v : null)) }], { num: true });
+}
+
+function descargarJefatura(cual) {
+  const A = PX.actual; if (!A) return;
+  const cab = ['N°', 'FAMILIA', 'PRODUCTO', ...A.dias.map(fLarga), 'TOTAL SEMANA'];
+  const titulo = (t) => [[`FRANKLIN KITCHEN & BAR (FKLN) — Proyección de ventas ${t} — ${fdate(A.semana)} al ${fdate(A.dias[6])}`], [A.notas || 'Unidades redondeadas, de mayor a menor.'], []];
+  const bloque = (fs) => fs.sort((a, b) => b.tot - a.tot).map((f, i) => [i + 1, f.familia, f.producto, ...f.d, f.tot]);
+  const hojas = {};
+  if (cual === 'COCINA' || cual === 'TODO') {
+    const aoa = [...titulo('COCINA por área'), cab];
+    for (const a of AREAS_PROD) { const g = A.filas.filter((f) => f.grupo === 'Cocina' && (f.area_prod || '').toUpperCase().split('/')[0].trim() === a); if (g.length) aoa.push([a], ...bloque(g)); }
+    const sin = A.filas.filter((f) => f.grupo === 'Cocina' && !AREAS_PROD.includes((f.area_prod || '').toUpperCase().split('/')[0].trim())); if (sin.length) aoa.push(['OTROS'], ...bloque(sin));
+    if (A.hotel.some((x) => x != null)) aoa.push([], ['DESAYUNOS DE HUÉSPEDES (HOTEL)'], ['', '', 'Desayunos de habitación', ...A.hotel.map((x) => x ?? ''), A.hotel.reduce((a, b) => a + (b || 0), 0)]);
+    hojas.COCINA = aoa;
+  }
+  if (cual === 'BAR' || cual === 'TODO') hojas.BAR = [...titulo('BAR'), cab, ['BEBIDAS SIN ALCOHOL'], ...bloque(A.filas.filter((f) => f.grupo === 'Bar sin alcohol')), ['BEBIDAS CON ALCOHOL'], ...bloque(A.filas.filter((f) => f.grupo === 'Bar con alcohol'))];
+  if (cual === 'CAVA' || cual === 'TODO') hojas.CAVA = [...titulo('CAVA'), cab, ...bloque(A.filas.filter((f) => f.grupo === 'Cava'))];
+  const wb = XLSX.utils.book_new();
+  for (const [n, aoa] of Object.entries(hojas)) { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 5 }, { wch: 24 }, { wch: 42 }, ...A.dias.map(() => ({ wch: 14 })), { wch: 12 }]; XLSX.utils.book_append_sheet(wb, ws, n); }
+  const d = (s) => s.slice(8) + '_' + ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'][+s.slice(5, 7)];
+  XLSX.writeFile(wb, `FKLN_Proyeccion_${cual === 'TODO' ? 'GRAL' : cual}_${d(A.semana)}_${d(A.dias[6])}_${A.semana.slice(0, 4)}.xlsx`);
+}
+
+async function formNueva() {
+  const el = $('#pnew');
+  const { data: u } = await sb.from('fk_ventas').select('fecha').eq('cierre', false).order('fecha', { ascending: false }).limit(1);
+  const ult = u?.[0]?.fecha || new Date().toISOString().slice(0, 10);
+  let lunes = addDays(ult, 1); while (dow(lunes) !== 1) lunes = addDays(lunes, 1);
+  const prev = PX.semanas[0]?.params || {};
+  const def = (k, n = 1) => Array(7).fill(n);
+  const fila = (lbl, id, vals, tipo = 'n') => `<tr><td>${lbl}</td>${vals.map((x, i) => tipo === 'dia' ? `<td><select data-p="${id}" data-i="${i}">${DIAS_L.map((d, k) => `<option value="${k + 1}" ${k + 1 === x ? 'selected' : ''}>${d}</option>`).join('')}</select></td>` : `<td><input data-p="${id}" data-i="${i}" type="number" step="0.05" value="${x}" style="width:70px"></td>`).join('')}</tr>`;
+  el.innerHTML = `<div class="card" style="margin-top:14px;border-color:var(--gold)"><h3>Nueva proyección</h3>
+   <p class="nota">Corte: sábado anterior a la semana. 1 = 100% del pronóstico; 0.90 = bajar 10%; 1.10 = subir 10%.</p>
+   <label>Semana que empieza el lunes <input type="date" id="nsem" value="${lunes}"></label>
+   <div class="tabla" style="margin-top:10px"><table id="ntab"></table></div>
+   <div class="form2" style="margin-top:10px">
+    <div><label>Pedidos especiales y eventos (se suman) — una línea por pedido: producto; dd/mm/aaaa; cantidad</label><textarea id="nesp" rows="4" style="width:100%"></textarea></div>
+    <div><label>Consumos atípicos a sacar de la base (reservas grandes, eventos) — producto; dd/mm/aaaa; cantidad</label><textarea id="natp" rows="4" style="width:100%"></textarea></div>
+    <div><label>Nota para las jefaturas (feriados, restricciones…)</label><textarea id="nnot" rows="4" style="width:100%">Semana normal, sin feriados ni restricciones confirmadas.</textarea></div>
+   </div>
+   <button class="prim" id="ncalc" style="margin-top:10px">Calcular</button> <button class="oro oculto" id="nguardar">Guardar y congelar</button> <button id="ncancel">Cancelar</button>
+   <div class="log" id="nlog"></div><div id="nprev"></div></div>`;
+  const pintaTabla = () => {
+    const s = $('#nsem').value; const ds = Array.from({ length: 7 }, (_, i) => addDays(s, i));
+    $('#ntab').innerHTML = `<tr><th></th>${ds.map((f) => `<th class="n">${DIAS_L[(dow(f) + 6) % 7]} ${fdate(f)}</th>`).join('')}</tr>
+      ${fila('Se proyecta como', 'como', [1, 2, 3, 4, 5, 6, 7], 'dia')}${fila('Factor bebidas con alcohol', 'alc', def())}
+      ${fila('Ajuste Cocina', 'COCINA', def())}${fila('Ajuste Bar', 'BAR', def())}${fila('Ajuste Cava', 'CAVA', def())}${fila('Key Lime / NY Cheesecake (1 hay, 0 no)', 'horno', def())}`;
+  };
+  pintaTabla(); $('#nsem').onchange = pintaTabla; $('#ncancel').onclick = () => (el.innerHTML = '');
+  let resultado = null;
+  $('#ncalc').onclick = async () => {
+    const L = $('#nlog'); L.textContent = 'Calculando…';
+    try {
+      const semana = $('#nsem').value; if (dow(semana) !== 1) throw new Error('La fecha tiene que ser un lunes.');
+      const corte = addDays(semana, -2);
+      const leer = (id) => [...document.querySelectorAll(`[data-p="${id}"]`)].map((x) => +x.value);
+      const params = { seProyectaComo: leer('como'), factorAlcohol: leer('alc'), ajuste: { COCINA: leer('COCINA'), BAR: leer('BAR'), CAVA: leer('CAVA') }, horno: leer('horno') };
+      const especiales = parsearLineas($('#nesp').value), nuevosAtip = parsearLineas($('#natp').value);
+      const { data: u0 } = await sb.rpc('fk_unidades', { desde: '2000-01-01', hasta: '2000-01-01' });
+      const primera = u0?.primera; if (!primera) throw new Error('No hay historia cargada. Sube primero tu archivo de proyección en "Cargar datos".');
+      const [uni, maestro, nv, atp] = await Promise.all([sb.rpc('fk_unidades', { desde: primera, hasta: corte }), cargarMaestro(), todo('fk_dias_no_validos', '*'), todo('fk_proy_atipicos', '*')]);
+      if (uni.error) throw uni.error;
+      const unidades = new Map(); const conDatos = new Set();
+      for (let f = primera; f <= corte; f = addDays(f, 1)) unidades.set(f, new Map());
+      uni.data.u.forEach(([f, p, c]) => { conDatos.add(f); const m = unidades.get(f); if (m) m.set(p, (m.get(p) || 0) + +c); });
+      const faltan = []; for (let f = addDays(corte, -27); f <= corte; f = addDays(f, 1)) if (!conDatos.has(f)) faltan.push(fdate(f));
+      if (faltan.length) throw new Error(`Faltan cargar estos días de venta: ${faltan.join(', ')}. Súbelos en "Cargar datos" y vuelve a calcular.`);
+      const meta = new Map(uni.data.meta.map(([p, g, s]) => [p, { grupo: g, subgrupo: s }]));
+      const metaDe = metaFn(meta);
+      const prods = new Map(maestro);
+      for (const [p] of meta) if (!prods.has(p)) prods.set(p, metaDe(p));
+      const r = calcularProyeccion({ productos: [...prods.values()], unidades, noValidos: nv, atipicos: [...atp, ...nuevosAtip], params, especiales, semana });
+      resultado = { semana, corte, params, especiales, nuevosAtip, notas: $('#nnot').value.trim(), r, nuevos: [...meta.keys()].filter((p) => !maestro.has(p)) };
+      const g = {}; r.filas.forEach((f) => { const k = grupoDe(f); g[k] = (g[k] || 0) + Math.round(f.total); });
+      $('#nprev').innerHTML = `<table style="margin-top:10px"><tr><th>Grupo</th><th class="n">Unidades de la semana</th></tr>${GRUPOS.map((k) => `<tr><td>${k}</td><td class="n">${N(g[k] || 0)}</td></tr>`).join('')}</table>
+        ${resultado.nuevos.length ? `<p class="nota">Productos nuevos (sin área de producción asignada): ${resultado.nuevos.slice(0, 20).map(esc).join(', ')}${resultado.nuevos.length > 20 ? '…' : ''}</p>` : ''}`;
+      L.textContent = `Listo. Corte al sábado ${fdate(corte)}. Revisa los totales y dale "Guardar y congelar".`;
+      $('#nguardar').classList.remove('oculto');
+    } catch (e) { L.textContent = '✗ ' + e.message; }
+  };
+  $('#nguardar').onclick = async () => {
+    if (!resultado) return; const L = $('#nlog');
+    if (PX.semanas.find((s) => s.semana === resultado.semana) && !confirm('Ya existe una proyección para esa semana. ¿Reemplazarla?')) return;
+    try {
+      L.textContent = 'Guardando…';
+      const { semana, corte, params, especiales, notas, r, nuevos, nuevosAtip } = resultado;
+      let e = (await sb.from('fk_proyecciones').upsert({ semana, corte, params, especiales, notas, origen: 'panel', resumen: null, creado: new Date().toISOString() })).error; if (e) throw e;
+      e = (await sb.from('fk_proy_detalle').delete().eq('semana', semana)).error; if (e) throw e;
+      const rows = []; r.filas.forEach((f) => f.dias.forEach((u, i) => { if (u > 0.0001) rows.push({ semana, producto: f.producto, fecha: r.dias[i], unidades: +u.toFixed(4) }); }));
+      await insertarLotes('fk_proy_detalle', rows);
+      if (nuevos.length) await insertarLotes('fk_proy_productos', nuevos.map((p) => { const m = r.filas.find((f) => f.producto === p); return { producto: p, area: m.area, familia: m.familia, alcohol: m.alcohol, area_prod: null, postre_horno: false }; }));
+      if (nuevosAtip.length) await insertarLotes('fk_proy_atipicos', nuevosAtip.map((a) => ({ ...a, nota: 'panel' })));
+      await registro('proyeccion', `Proyección semana ${fdate(semana)}`, rows.length);
+      PX.sel = semana; PX.maestro = null; pintar();
+    } catch (e) { L.textContent = '✗ ' + e.message; }
+  };
+}
+
+/* ====== SALÓN ====== */
+const PLANO_BASE = `
+<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>
+<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="var(--muted)" stroke-width="1.2"/></pattern></defs>
+<rect x="90" y="130" width="1500" height="770" fill="url(#g)"/>
+<rect x="110" y="182" width="72" height="68" fill="url(#hatch)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="146" y="285" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--f-label)" letter-spacing="2">RAMPA</text>
+<rect x="255" y="175" width="128" height="120" fill="url(#hatch)" stroke="var(--line)" stroke-width="1.5"/>
+<text x="319" y="240" text-anchor="middle" font-size="12" fill="var(--paper)" font-family="var(--f-label)" letter-spacing="2" stroke="var(--paper)" stroke-width="5" paint-order="stroke">ESCALERA</text>
+<text x="319" y="240" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="var(--f-label)" letter-spacing="2">ESCALERA</text>
+<path class="wall" d="M108 182 V840 Q108 880 150 880 H410"/>
+<path class="wall-thin" d="M108 316 H250 V880"/>
+<path class="wall-thin" d="M108 182 H185 V316"/>
+<path class="wall" d="M245 312 H482 V195 H805 V160"/>
+<path class="wall-thin" d="M462 195 V170 H805"/>
+<path class="wall-thin" d="M820 162 H950"/>
+<path class="dash" d="M922 165 Q940 200 965 210"/>
+<rect class="counter" x="1220" y="145" width="352" height="80"/>
+<path class="wall-thin" d="M1225 165 H1565 M1290 165 V225 M1370 165 V225 M1450 165 V225"/>
+<path class="dash" d="M960 210 H1220"/>
+<path class="wall" d="M1575 145 V230"/><path class="dash" d="M1575 230 V365"/><path class="wall" d="M1575 365 V495"/>
+<path class="wall" d="M1170 495 H1560"/>
+<rect class="counter" x="1170" y="450" width="390" height="45" opacity=".55"/>
+<rect class="counter" x="968" y="378" width="57" height="66"/>
+<path class="wall" d="M1018 444 V880" stroke-width="9"/>
+<path class="dash" d="M1030 430 Q1060 440 1100 492 Q1140 440 1170 430 M1030 495 H1170"/>
+<path class="garden" d="M1268 497 H1565 V640 Q1500 760 1410 828 Q1330 760 1268 700 Z"/>
+<text x="1440" y="610" text-anchor="middle" class="zone-lbl" style="opacity:.9">JARDÍN</text>
+<path class="wall" d="M505 872 H1110"/>
+<path class="wall" d="M1215 880 H1395"/>
+<path class="wall-thin" d="M250 820 L410 880"/>
+<path class="dash" d="M418 795 H500 M418 760 Q440 790 458 795 M500 760 Q478 790 458 795"/>
+<text x="458" y="830" text-anchor="middle" font-size="12" fill="var(--muted)" font-family="var(--f-label)" letter-spacing="2">INGRESO</text>
+<circle class="obst" cx="485" cy="490" r="28"/>
+<ellipse class="obst" cx="640" cy="525" rx="100" ry="26"/>
+<text x="228" y="590" text-anchor="middle" class="zone-lbl" style="font-size:15px" transform="rotate(-90 228 590)">TERRAZA PARQUE</text>
+<text x="640" y="740" text-anchor="middle" class="zone-lbl">SALÓN</text>
+<text x="1136" y="690" text-anchor="middle" class="zone-lbl" style="font-size:15px" transform="rotate(-90 1136 690)">TERRAZA ÁLVAREZ CALDERÓN</text>
+<text x="1390" y="330" text-anchor="middle" class="zone-lbl">LOUNGE</text>`;
+const PLANO_MESAS = [{"id":"P7","shape":"rd","w":38,"h":38,"x":175,"y":372,"zone":"z3"},{"id":"P6","shape":"rd","w":38,"h":38,"x":175,"y":438,"zone":"z3"},{"id":"P5","shape":"rd","w":38,"h":38,"x":175,"y":504,"zone":"z3"},{"id":"P4","shape":"rd","w":38,"h":38,"x":175,"y":570,"zone":"z3"},{"id":"P3","shape":"rd","w":38,"h":38,"x":175,"y":636,"zone":"z3"},{"id":"P2","shape":"rd","w":38,"h":38,"x":175,"y":702,"zone":"z3"},{"id":"P1","shape":"pill","w":38,"h":74,"x":175,"y":784,"zone":"z3"},{"id":"24","shape":"sq","w":68,"h":68,"x":513,"y":242,"zone":"z2"},{"id":"23","shape":"sq","w":68,"h":68,"x":581,"y":242,"zone":"z2"},{"id":"22","shape":"sq","w":68,"h":68,"x":703,"y":242,"zone":"z2"},{"id":"21","shape":"sq","w":68,"h":68,"x":771,"y":242,"zone":"z2"},{"id":"27","shape":"sq","w":66,"h":68,"x":284,"y":350,"zone":"z3"},{"id":"26","shape":"sq","w":66,"h":68,"x":350,"y":350,"zone":"z3"},{"id":"25","shape":"sq","w":66,"h":68,"x":443,"y":350,"zone":"z3"},{"id":"32","shape":"rd","w":94,"h":94,"x":568,"y":434,"zone":"z2"},{"id":"31","shape":"rd","w":94,"h":94,"x":709,"y":432,"zone":"z2"},{"id":"42","shape":"rd","w":86,"h":86,"x":298,"y":466,"zone":"z3"},{"id":"41","shape":"rd","w":78,"h":78,"x":417,"y":510,"zone":"z3"},{"id":"43","shape":"rd","w":86,"h":86,"x":298,"y":568,"zone":"z3"},{"id":"44","shape":"rd","w":86,"h":86,"x":296,"y":672,"zone":"z3"},{"id":"13","shape":"rd","w":112,"h":102,"x":310,"y":784,"zone":"z3"},{"id":"33","shape":"rd","w":94,"h":94,"x":712,"y":615,"zone":"z2"},{"id":"34","shape":"rd","w":94,"h":94,"x":574,"y":614,"zone":"z2"},{"id":"17","shape":"sq","w":68,"h":72,"x":545,"y":825,"zone":"z2"},{"id":"16","shape":"sq","w":68,"h":72,"x":615,"y":825,"zone":"z2"},{"id":"15","shape":"sq","w":68,"h":72,"x":727,"y":825,"zone":"z2"},{"id":"14","shape":"sq","w":68,"h":72,"x":827,"y":825,"zone":"z1"},{"id":"11","shape":"sq","w":74,"h":72,"x":960,"y":585,"zone":"z1"},{"id":"12","shape":"sq","w":74,"h":76,"x":965,"y":702,"zone":"z1"},{"id":"13","shape":"rd","w":96,"h":96,"x":958,"y":815,"zone":"z1"},{"id":"L5","shape":"sq","w":78,"h":300,"x":1066,"y":694,"zone":"z1"},{"id":"L1","shape":"sq","w":78,"h":78,"x":1202,"y":555,"zone":"z1"},{"id":"L2","shape":"sq","w":78,"h":78,"x":1202,"y":634,"zone":"z1"},{"id":"L3","shape":"sq","w":76,"h":78,"x":1264,"y":747,"zone":"z1"},{"id":"L4","shape":"sq","w":76,"h":78,"x":1264,"y":825,"zone":"z1"},{"id":"B1","shape":"rd","w":36,"h":36,"x":1012,"y":218,"zone":"z1"},{"id":"B2","shape":"rd","w":36,"h":36,"x":1057,"y":218,"zone":"z1"},{"id":"B3","shape":"rd","w":36,"h":36,"x":1102,"y":218,"zone":"z1"},{"id":"B4","shape":"rd","w":36,"h":36,"x":1147,"y":218,"zone":"z1"},{"id":"B5","shape":"rd","w":36,"h":36,"x":1192,"y":218,"zone":"z1"},{"id":"MB1","shape":"ov","w":82,"h":46,"x":1264,"y":264,"zone":"z1"},{"id":"MB2","shape":"ov","w":82,"h":46,"x":1373,"y":264,"zone":"z1"},{"id":"MB3","shape":"ov","w":82,"h":46,"x":1479,"y":264,"zone":"z1"},{"id":"MB1","shape":"ov","w":82,"h":46,"x":1256,"y":380,"zone":"z1"},{"id":"MB2","shape":"ov","w":82,"h":46,"x":1384,"y":380,"zone":"z1"},{"id":"MB3","shape":"ov","w":82,"h":46,"x":1502,"y":378,"zone":"z1"}];
+function idPlano(mesa) {
+  const s = String(mesa).toUpperCase().replace(/\s+/g, '');
+  let m;
+  if ((m = s.match(/^MESA(\d+)$/))) return m[1];
+  if ((m = s.match(/^P-?(\d+)$/))) return 'P' + m[1];
+  if ((m = s.match(/^L-?(\d+)$/))) return 'L' + m[1];
+  if ((m = s.match(/^MBAR(\d+)$/))) return 'MB' + m[1];
+  if ((m = s.match(/^BAR(\d+)$/))) return 'B' + m[1];
+  return null;
+}
+async function vSalon(v) {
+  v.innerHTML = '<div class="card vacio">Cargando salón…</div>';
+  const { data, error } = await sb.rpc('fk_salon', { desde: datos.d, hasta: datos.h });
+  if (error) { v.innerHTML = `<div class="card vacio">${esc(error.message)}</div>`; return; }
+  const tur = new Map(data.turnos.map((t) => [t.fecha + '|' + norm(t.mesero), t]));
+  const nombre = {}; data.turnos.forEach((t) => (nombre[norm(t.mesero)] = t.mesero));
+  const team = new Set(data.turnos.map((t) => norm(t.mesero)));
+  const filasDia = data.dia.filter((d) => team.has(norm(d.mesero)) || (!['bar', 'sin mozo'].includes(norm(d.mesero)) && (+d.neto || 0) > 3000));
+  const TL = (t) => (t === 'Mañana' ? 'Día' : t === 'Tarde/Noche' ? 'Noche' : t || '—');
+  const M = {};
+  for (const d of filasDia) {
+    const k = norm(d.mesero), t = tur.get(d.fecha + '|' + k);
+    const a = (M[k] ??= { nombre: nombre[k] || d.mesero, dias: 0, horas: 0, pax: 0, ped: 0, venta: 0, sinMarc: 0, turnos: {} });
+    a.dias++; a.pax += +d.pax || 0; a.ped += +d.pedidos || 0; a.venta += +d.neto || 0;
+    if (t) { a.horas += +t.horas; const tt = (a.turnos[TL(t.turno)] ??= { n: 0, venta: 0, horas: 0, pax: 0, alcohol: 0, vino: 0, postres: 0, bebidas: 0 });
+      tt.n++; tt.venta += +d.neto || 0; tt.horas += +t.horas; tt.pax += +d.pax || 0; tt.alcohol += +d.alcohol || 0; tt.vino += +d.vino || 0; tt.postres += +d.postres || 0; tt.bebidas += +d.bebidas || 0; }
+    else a.sinMarc++;
+  }
+  const mozos = Object.values(M).sort((a, b) => (b.horas ? b.venta / b.horas : 0) - (a.horas ? a.venta / a.horas : 0));
+  const T = mozos.reduce((t, m) => ({ dias: t.dias + m.dias, horas: t.horas + m.horas, pax: t.pax + m.pax, ped: t.ped + m.ped, venta: t.venta + m.venta }), { dias: 0, horas: 0, pax: 0, ped: 0, venta: 0 });
+  const conHoras = mozos.filter((m) => m.horas > 0);
+  const vh = conHoras.reduce((s, m) => s + m.venta, 0) / conHoras.reduce((s, m) => s + m.horas, 0);
+  // día de la semana × turno
+  const TURNOS = ['Día', 'Intermedio', 'Noche'];
+  const nDow = [0, 0, 0, 0, 0, 0, 0, 0]; for (let f = datos.d; f <= datos.h; f = addDays(f, 1)) nDow[dow(f)]++;
+  const DT = {}; for (const d of filasDia) { const t = tur.get(d.fecha + '|' + norm(d.mesero)); if (!t) continue; const k = dow(d.fecha) + '|' + TL(t.turno); const a = (DT[k] ??= { venta: 0, horas: 0 }); a.venta += +d.neto || 0; a.horas += +t.horas; }
+  const ordenDow = [1, 2, 3, 4, 5, 6, 0];
+  const maxV = Math.max(...Object.entries(DT).map(([k, a]) => a.venta / nDow[+k.split('|')[0]] || 0));
+  const maxH = Math.max(...Object.values(DT).map((a) => (a.horas ? a.venta / a.horas : 0)));
+  // venta sugestiva
+  const sug = []; for (const t of TURNOS) for (const m of mozos) { const x = m.turnos[t]; if (x && x.pax >= 50) sug.push({ t, m: m.nombre, ...x }); }
+  // mesas
+  const mesas = data.mesas.map((x) => ({ ...x, venta: +x.venta / 1.31 }));
+  const diasMesas = (() => { if (!mesas.length) return 30; const m = mesas[0].mes; const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate(); })();
+  const zonas = {}; mesas.forEach((x) => { const z = (zonas[x.zona] ??= { mesas: 0, sillas: 0, atendidas: 0, venta: 0, pax: 0 }); z.mesas++; z.sillas += +x.sillas || 0; z.atendidas += +x.atendidas || 0; z.venta += x.venta; z.pax += +x.pax || 0; });
+  const totZ = Object.values(zonas).reduce((t, z) => ({ mesas: t.mesas + z.mesas, sillas: t.sillas + z.sillas, atendidas: t.atendidas + z.atendidas, venta: t.venta + z.venta, pax: t.pax + z.pax }), { mesas: 0, sillas: 0, atendidas: 0, venta: 0, pax: 0 });
+  v.innerHTML = `<div class="grid kpis">
+    ${kpi('Venta de mozos', S(T.venta), `${N(T.dias)} turnos trabajados`)}
+    ${kpi('Horas de mozos', N(T.horas, 0), conHoras.length < mozos.length ? 'hay mozos sin marcación' : 'según marcaciones')}
+    ${kpi('Venta por hora', S(vh), 'venta ÷ horas de mozo')}
+    ${kpi('Ticket por PAX', S(T.venta / T.pax, 2), `${N(T.pax)} PAX`)}
+    ${kpi('Ticket por mesa', S(T.venta / T.ped, 2), `${N(T.pax / T.ped, 2)} PAX por mesa`)}
+  </div>
+  ${!data.turnos.length ? '<div class="card" style="margin-top:14px"><p class="nota">Todavía no hay marcaciones en este rango: sube tu archivo de marcación en "Cargar datos" para ver las horas y los turnos.</p></div>' : ''}
+  <div class="card" style="margin-top:14px"><h3>Mozos: venta por hora</h3><p class="nota">Ordenado por S/ por hora. Venta neta sin IGV de todo lo que marcó cada mozo.</p><div class="tabla"><table>
+    <tr><th>Mozo</th><th class="n">Días</th><th class="n">Horas</th><th class="n">PAX</th><th class="n">Mesas</th><th class="n">Venta</th><th class="n">% equipo</th><th class="n">S/ por hora</th><th class="n">PAX por hora</th><th class="n">Ticket PAX</th><th class="n">Ticket mesa</th><th class="n">PAX por mesa</th></tr>
+    ${mozos.map((m, i) => `<tr><td>${i + 1}. ${esc(m.nombre)}${m.sinMarc ? ` <span class="nota">(${m.sinMarc} días sin marcación)</span>` : ''}</td><td class="n">${m.dias}</td><td class="n">${N(m.horas, 1)}</td><td class="n">${N(m.pax)}</td><td class="n">${N(m.ped)}</td><td class="n">${N(m.venta)}</td><td class="n">${P(m.venta / T.venta)}</td><td class="n" style="${calor(m.horas ? m.venta / m.horas : null, Math.max(...conHoras.map((x) => x.venta / x.horas)))}">${m.horas ? N(m.venta / m.horas) : '—'}</td><td class="n">${m.horas ? N(m.pax / m.horas, 2) : '—'}</td><td class="n">${N(m.venta / m.pax, 2)}</td><td class="n">${N(m.venta / m.ped, 2)}</td><td class="n">${N(m.pax / m.ped, 2)}</td></tr>`).join('')}
+    <tr class="tot"><td>Equipo</td><td class="n">${T.dias}</td><td class="n">${N(T.horas, 1)}</td><td class="n">${N(T.pax)}</td><td class="n">${N(T.ped)}</td><td class="n">${N(T.venta)}</td><td class="n">100%</td><td class="n">${N(vh)}</td><td class="n">${N(T.pax / T.horas, 2)}</td><td class="n">${N(T.venta / T.pax, 2)}</td><td class="n">${N(T.venta / T.ped, 2)}</td><td class="n">${N(T.pax / T.ped, 2)}</td></tr></table></div></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Por turno</h3><p class="nota">Día = entra en la mañana · Intermedio = entra al mediodía · Noche = entra en la tarde hasta el cierre.</p><div class="tabla"><table>
+      <tr><th>Mozo</th>${TURNOS.map((t) => `<th class="n">${t}<br><span style="font-weight:400">turnos · S/ hora</span></th>`).join('')}<th>Mejor turno</th></tr>
+      ${mozos.map((m) => { const best = TURNOS.filter((t) => m.turnos[t]?.horas).sort((a, b) => m.turnos[b].venta / m.turnos[b].horas - m.turnos[a].venta / m.turnos[a].horas)[0];
+        return `<tr><td>${esc(m.nombre)}</td>${TURNOS.map((t) => { const x = m.turnos[t]; return `<td class="n">${x ? `${x.n} · ${N(x.venta / x.horas)}` : '—'}</td>`; }).join('')}<td>${best || '—'}</td></tr>`; }).join('')}</table></div></div>
+    <div class="card"><h3>Día de la semana × turno</h3><p class="nota">Arriba: venta promedio de mozos por día. Abajo: S/ por hora de mozo. Más oscuro = más alto. Sirve para armar los turnos.</p><div class="tabla"><table>
+      <tr><th></th>${ordenDow.map((w) => `<th class="n">${DIAS[w]}</th>`).join('')}</tr>
+      ${TURNOS.map((t) => `<tr><td>${t}</td>${ordenDow.map((w) => { const a = DT[w + '|' + t]; const x = a ? a.venta / nDow[w] : null; return `<td class="n" style="${calor(x, maxV)}">${x ? N(x) : '—'}</td>`; }).join('')}</tr>`).join('')}
+      <tr><td colspan="8" style="padding-top:12px;color:var(--mute);font-size:12px">S/ por hora de mozo</td></tr>
+      ${TURNOS.map((t) => `<tr><td>${t}</td>${ordenDow.map((w) => { const a = DT[w + '|' + t]; const x = a && a.horas ? a.venta / a.horas : null; return `<td class="n" style="${calor(x, maxH)}">${x ? N(x) : '—'}</td>`; }).join('')}</tr>`).join('')}</table></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Venta sugestiva por turno</h3><p class="nota">Mozos con 50 PAX o más en el turno.</p><div class="tabla"><table>
+    <tr><th>Turno</th><th>Mozo</th><th class="n">PAX</th><th class="n">Venta</th><th class="n">Ticket PAX</th><th class="n">% alcohol</th><th class="n">% vino</th><th class="n">Postres por 100 PAX</th><th class="n">Bebidas por PAX</th></tr>
+    ${sug.map((x) => `<tr><td>${x.t}</td><td>${esc(x.m)}</td><td class="n">${N(x.pax)}</td><td class="n">${N(x.venta)}</td><td class="n">${N(x.venta / x.pax, 2)}</td><td class="n">${P(x.alcohol / x.venta)}</td><td class="n">${P(x.vino / x.venta)}</td><td class="n">${N((x.postres / x.pax) * 100, 1)}</td><td class="n">${N(x.bebidas / x.pax, 2)}</td></tr>`).join('')}</table></div></div>
+  ${mesas.length ? `<div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Mapa de calor de mesas</h3><p class="nota">Datos del mes de ${MESN[+mesas[0].mes.slice(5, 7) - 1]}. Toca una mesa para ver sus números.</p>
+      <select id="hmet"><option value="venta">Venta neta</option><option value="rot">Rotación al día</option><option value="pax">PAX</option><option value="silla">Venta por silla al día</option></select>
+      <div id="plano" style="margin-top:8px;border:1px solid var(--line);border-radius:8px;overflow:auto"></div><div id="hinfo" class="nota" style="margin-top:6px"></div><div id="hfalta" class="nota"></div></div>
+    <div class="card"><h3>Zonas</h3><table><tr><th>Zona</th><th class="n">Mesas</th><th class="n">Sillas</th><th class="n">Mesas atendidas</th><th class="n">Venta neta</th><th class="n">% venta</th><th class="n">Rotación por mesa al día</th><th class="n">Venta por silla al día</th></tr>
+      ${Object.entries(zonas).sort((a, b) => b[1].venta - a[1].venta).map(([n, z]) => `<tr><td>${esc(n)}</td><td class="n">${z.mesas}</td><td class="n">${N(z.sillas)}</td><td class="n">${N(z.atendidas)}</td><td class="n">${N(z.venta)}</td><td class="n">${P(z.venta / totZ.venta)}</td><td class="n">${N(z.atendidas / z.mesas / diasMesas, 2)}</td><td class="n">${N(z.venta / (z.sillas || 1) / diasMesas, 1)}</td></tr>`).join('')}
+      <tr class="tot"><td>Total</td><td class="n">${totZ.mesas}</td><td class="n">${N(totZ.sillas)}</td><td class="n">${N(totZ.atendidas)}</td><td class="n">${N(totZ.venta)}</td><td class="n">100%</td><td class="n">${N(totZ.atendidas / totZ.mesas / diasMesas, 2)}</td><td class="n">${N(totZ.venta / totZ.sillas / diasMesas, 1)}</td></tr></table>
+      <p class="nota">Montos de Inforest pasados a neto (÷ 1.31).</p>
+      <h3 style="margin-top:14px">Mesas</h3><div class="tabla" style="max-height:360px"><table><tr><th>Mesa</th><th>Zona</th><th class="n">Atendidas</th><th class="n">Rotación/día</th><th class="n">PAX</th><th class="n">Venta neta</th></tr>
+      ${[...mesas].sort((a, b) => b.venta - a.venta).map((x) => `<tr><td>${esc(x.mesa)}</td><td>${esc(x.zona)}</td><td class="n">${N(x.atendidas)}</td><td class="n">${N(x.atendidas / diasMesas, 2)}</td><td class="n">${N(x.pax)}</td><td class="n">${N(x.venta)}</td></tr>`).join('')}</table></div></div>
+  </div>` : '<div class="card" style="margin-top:14px"><p class="nota">Las zonas, mesas y el mapa de calor aparecen cuando subes el reporte de mesas del mes.</p></div>'}`;
+  if (mesas.length) {
+    const pinta = () => {
+      const met = $('#hmet').value;
+      const val = (x) => (met === 'venta' ? x.venta : met === 'rot' ? x.atendidas / diasMesas : met === 'pax' ? +x.pax : x.venta / (x.sillas || 1) / diasMesas);
+      const porId = new Map(); const sinUbicar = [];
+      const cuenta = {}; PLANO_MESAS.forEach((t) => (cuenta[t.id] = (cuenta[t.id] || 0) + 1));
+      for (const x of mesas) { const id = idPlano(x.mesa); if (id && cuenta[id] === 1) porId.set(id, x); else sinUbicar.push(x.mesa + (id && cuenta[id] > 1 ? ' (hay dos en el plano)' : '')); }
+      const max = Math.max(...[...porId.values()].map(val));
+      const col = (v) => { if (v == null) return '#e9e6df'; const t = Math.max(0, Math.min(1, v / max)); const a = [253, 236, 200], b = [192, 57, 43]; return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * t)).join(',')})`; };
+      const svg = PLANO_MESAS.map((t) => {
+        const x = porId.get(t.id); const f = col(x ? val(x) : null); const ink = x && val(x) / max > 0.55 ? '#fff' : '#1d232b';
+        const shape = t.shape === 'rd' || t.shape === 'ov' ? `<ellipse rx="${t.w / 2}" ry="${t.h / 2}" fill="${f}" stroke="#2a3035" stroke-width="2"/>` : `<rect x="${-t.w / 2}" y="${-t.h / 2}" width="${t.w}" height="${t.h}" rx="${t.shape === 'pill' ? t.w / 2 : 3}" fill="${f}" stroke="#2a3035" stroke-width="2"/>`;
+        return `<g class="hm" data-id="${t.id}" transform="translate(${t.x} ${t.y})" style="cursor:pointer">${shape}<text text-anchor="middle" dominant-baseline="central" font-size="${Math.min(t.w, t.h) < 46 ? 12 : 16}" font-weight="700" fill="${ink}" font-family="Arial Narrow,Arial">${t.id}</text></g>`;
+      }).join('');
+      $('#plano').innerHTML = `<svg viewBox="90 130 1500 770" style="width:100%;min-width:620px;display:block;background:#fbfbfa;--line:#2a3035;--grid:#e3e6e8;--muted:#68727a;--paper:#fbfbfa;--garden:#d9dcd6;--obst:#3a3f44;--f-label:'Arial Narrow',Arial">
+        <style>.wall{stroke:#2a3035;fill:none;stroke-width:4;stroke-linecap:square}.wall-thin{stroke:#2a3035;fill:none;stroke-width:1.6}.dash{stroke:#2a3035;fill:none;stroke-width:1.4;stroke-dasharray:6 5}.counter{fill:#fbfbfa;stroke:#2a3035;stroke-width:2}.garden{fill:#d9dcd6;stroke:#2a3035;stroke-width:1.5}.obst{fill:#3a3f44}.zone-lbl{font-family:'Arial Narrow',Arial;font-size:17px;font-weight:600;letter-spacing:.25em;fill:#68727a;opacity:.7}</style>
+        ${PLANO_BASE}${svg}</svg>`;
+      $('#hfalta').textContent = sinUbicar.length ? `Sin ubicar en el plano: ${sinUbicar.join(', ')}.` : '';
+      $('#plano').querySelectorAll('.hm').forEach((g) => (g.onclick = () => { const x = porId.get(g.dataset.id); $('#hinfo').innerHTML = x ? `<b>${esc(x.mesa)}</b> (${esc(x.zona)}): ${N(x.atendidas)} mesas atendidas · ${N(x.atendidas / diasMesas, 2)} por día · ${N(x.pax)} PAX · ${S(x.venta)} neto` : `Mesa ${esc(g.dataset.id)}: sin datos en el reporte`; }));
+    };
+    pinta(); $('#hmet').onchange = pinta;
+  }
+}
+
+/* ====== Cargas nuevas (administrador) ====== */
+async function subirProyecciones() {
+  const fs = [...$('#f5').files], L = $('#l5b'); if (!fs.length) { L.textContent = 'Elige uno o más archivos.'; return; }
+  L.textContent = ''; const log = (t) => { L.textContent += t + '\n'; L.scrollTop = 1e9; };
+  try {
+    const leidos = [];
+    for (const f of fs) { log(`Leyendo ${f.name}…`); leidos.push(leerArchivoProyeccion(XLSX, XLSX.read(await f.arrayBuffer()))); }
+    leidos.sort((a, b) => (a.semana < b.semana ? -1 : 1));
+    const ult = leidos[leidos.length - 1];
+    log(`Historia y maestro desde la semana ${fdate(ult.semana)}: ${ult.productos.length} productos, ${ult.historia.length} registros de historia.`);
+    for (const [t, k] of [['fk_proy_productos', 'producto'], ['fk_hist_unidades', 'producto'], ['fk_dias_no_validos', 'area'], ['fk_proy_atipicos', 'id']]) { const { error } = await sb.from(t).delete().not(k, 'is', null); if (error) throw error; }
+    const prods = new Map(); ult.productos.forEach((p) => prods.set(p.producto, p));
+    await insertarLotes('fk_proy_productos', [...prods.values()].map((p) => ({ producto: p.producto, area: p.area, familia: p.familia, alcohol: p.alcohol, area_prod: p.area_prod, postre_horno: p.postre_horno, base: p.base || null })));
+    const hm = new Map(); ult.historia.forEach((h) => { const k = h.fecha + '|' + h.producto; hm.set(k, (hm.get(k) || 0) + h.cantidad); });
+    await insertarLotes('fk_hist_unidades', [...hm].map(([k, c]) => { const [fecha, ...p] = k.split('|'); return { fecha, producto: p.join('|'), cantidad: c }; }), (t) => (L.lastLine = t));
+    const nvm = new Map(); ult.noValidos.forEach((x) => nvm.set(x.fecha + x.area, x));
+    if (nvm.size) await insertarLotes('fk_dias_no_validos', [...nvm.values()].map((x) => ({ ...x, motivo: 'del archivo de proyección' })));
+    if (ult.atipicos.length) await insertarLotes('fk_proy_atipicos', ult.atipicos.map((a) => ({ ...a, nota: 'archivo' })));
+    for (const r of leidos) {
+      let e = (await sb.from('fk_proyecciones').upsert({ semana: r.semana, corte: r.corte, params: { ...r.params, enArchivo: r.enArchivo }, especiales: r.especiales, notas: null, origen: 'archivo', resumen: null })).error; if (e) throw e;
+      e = (await sb.from('fk_proy_detalle').delete().eq('semana', r.semana)).error; if (e) throw e;
+      const dm = new Map(); r.proyeccion.forEach((x) => { const k = x.producto + '|' + x.fecha; dm.set(k, (dm.get(k) || 0) + x.unidades); });
+      await insertarLotes('fk_proy_detalle', [...dm].map(([k, u]) => { const i = k.lastIndexOf('|'); return { semana: r.semana, producto: k.slice(0, i), fecha: k.slice(i + 1), unidades: +u.toFixed(4) }; }));
+      log(`✓ Proyección ${fdate(r.semana)} al ${fdate(addDays(r.semana, 6))} guardada (${r.enArchivo.length} productos en los archivos de jefatura).`);
+    }
+    await registro('proyeccion', `Archivos de proyección (${fs.length})`, leidos.length); PX.maestro = null;
+    log('Listo. Revisa la pestaña Proyección.'); historial();
+  } catch (err) { log('✗ ' + err.message); }
+}
+const SERIAL = (n) => new Date(Date.UTC(1899, 11, 30) + n * 864e5);
+async function subirMarcacion() {
+  const f = $('#f6').files[0], L = $('#l6'); if (!f) { L.textContent = 'Elige el archivo.'; return; }
+  L.textContent = 'Leyendo…\n';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer());
+    const ws = wb.Sheets['Detalle_Turnos']; if (!ws) throw new Error('No encuentro la pestaña "Detalle_Turnos".');
+    const a = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+    const h = a.findIndex((r) => r[0] === 'Mesero' && r.includes('Turno')); const H = a[h];
+    const c = (re) => H.findIndex((x) => re.test(String(x || '')));
+    const ci = { m: 0, f: c(/^Fecha/), t: c(/^Turno/), e: c(/^Entrada/), s: c(/^Salida/), hr: c(/^Horas/), d: c(/^Desayuno/), al: c(/^Almuerzo/), b: c(/^Brunch/), ce: c(/^Cena/) };
+    const iso = (v) => (typeof v === 'number' ? SERIAL(v).toISOString().slice(0, 19) : v ? String(v).replace(' ', 'T').slice(0, 19) : null);
+    const filas = new Map();
+    for (const r of a.slice(h + 1)) {
+      if (!r[0] || typeof r[ci.f] !== 'number' || !r[ci.t]) continue;
+      const fecha = SERIAL(r[ci.f]).toISOString().slice(0, 10);
+      filas.set(fecha + '|' + r[0], { fecha, mesero: String(r[0]).trim(), turno: String(r[ci.t]).trim(), entrada: iso(r[ci.e]), salida: iso(r[ci.s]), horas: +r[ci.hr] || 0,
+        h_desayuno: +r[ci.d] || 0, h_almuerzo: +r[ci.al] || 0, h_brunch: +r[ci.b] || 0, h_cena: +r[ci.ce] || 0 });
+    }
+    const rows = [...filas.values()]; if (!rows.length) throw new Error('No encontré turnos en el archivo.');
+    const fechas = rows.map((r) => r.fecha).sort();
+    const { error } = await sb.from('fk_turnos').delete().gte('fecha', fechas[0]).lte('fecha', fechas[fechas.length - 1]); if (error) throw error;
+    await insertarLotes('fk_turnos', rows);
+    L.textContent += `✓ ${rows.length} turnos del ${fdate(fechas[0])} al ${fdate(fechas[fechas.length - 1])} · ${N(rows.reduce((s, r) => s + r.horas, 0), 1)} horas`;
+    await registro('marcacion', `Marcaciones ${f.name}`, rows.length); historial();
+  } catch (err) { L.textContent += '✗ ' + err.message; }
+}
+async function subirMesas() {
+  const f = $('#f7').files[0], L = $('#l7'); if (!f) { L.textContent = 'Elige el archivo.'; return; }
+  L.textContent = 'Leyendo…\n';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer());
+    const ws = wb.Sheets['Zonas y mesas']; if (!ws) throw new Error('No encuentro la pestaña "Zonas y mesas".');
+    const a = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+    const textoMes = JSON.stringify(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null }).slice(0, 3));
+    const mm = textoMes.match(/(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+(?:de\s+)?(\d{4})/i);
+    if (!mm) throw new Error('No encuentro el mes en el título del archivo.');
+    const mesN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].indexOf(mm[1].toLowerCase().replace('setiembre', 'septiembre')) + 1;
+    const mes = `${mm[2]}-${String(mesN).padStart(2, '0')}-01`;
+    const h = a.findIndex((r) => r[0] === 'Zona' && r[1] === 'Mesa');
+    const m = new Map();
+    for (const r of a.slice(h + 1)) {
+      if (!r[0] || !r[1] || typeof r[3] !== 'number') continue;
+      const k = r[0] + '|' + String(r[1]).trim(); const x = m.get(k) || { mes, zona: String(r[0]).trim(), mesa: String(r[1]).trim(), sillas: +r[2] || 0, atendidas: 0, venta: 0, pax: 0 };
+      x.atendidas += +r[3] || 0; x.venta += +r[4] || 0; x.pax += +r[5] || 0; m.set(k, x);
+    }
+    const rows = [...m.values()]; if (!rows.length) throw new Error('No encontré el detalle por mesa.');
+    const { error } = await sb.from('fk_mesas_mes').delete().eq('mes', mes); if (error) throw error;
+    await insertarLotes('fk_mesas_mes', rows);
+    L.textContent += `✓ ${rows.length} mesas de ${mm[1]} ${mm[2]}`;
+    await registro('mesas', `Mesas ${mm[1]} ${mm[2]}`, rows.length); historial();
+  } catch (err) { L.textContent += '✗ ' + err.message; }
+}
+
+</script>
+<script>
+const SUPABASE_URL='https://bqsibpuyccetiqriygng.supabase.co';
+const SUPABASE_KEY='sb_publishable_H1Jl9jTMqBevhCkefoI7PA_boaCt68E';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=s=>document.querySelector(s);
+const S=(n,d=0)=>n==null||!isFinite(n)?'—':'S/ '+Number(n).toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const N=(n,d=0)=>n==null||!isFinite(n)?'—':Number(n).toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const P=(n,d=1)=>n==null||!isFinite(n)?'—':(n*100).toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const MESN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fdate=s=>{const[y,m,d]=s.split('-');return `${d}/${m}`};
+const dow=s=>new Date(s+'T12:00:00').getDay();
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+const diasMes=(y,m)=>new Date(y,m,0).getDate();
+const FAMS=['Desayunos','Entradas','Fondos','Postres','Bebidas sin alcohol','Bebidas con alcohol'];
+const MIX_IDEAL={Entradas:.22,Fondos:.30,Postres:.08,'Bebidas sin alcohol':.15,'Bebidas con alcohol':.25};
+const NO_EQUIPO=new Set(['SIN MOZO','Bar']);
+let perfil=null, datos=null, tab='resumen', charts=[];
+
+/* ---------- sesión ---------- */
+async function iniciar(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$('#login').classList.remove('oculto');$('#app').classList.add('oculto');return}
+  const {data:p}=await sb.from('fk_perfiles').select('*').eq('user_id',session.user.id).maybeSingle();
+  if(!p){$('#login').classList.remove('oculto');$('#lerr').textContent='Tu usuario no tiene acceso al panel. Pídeselo a Pedro.';await sb.auth.signOut();return}
+  perfil=p;$('#login').classList.add('oculto');$('#app').classList.remove('oculto');
+  $('#quien').textContent=p.nombre+(p.rol==='admin'?' · administrador':'');
+  pintarTabs();await rango('mes');
+}
+$('#lbtn').onclick=async()=>{$('#lerr').textContent='';const {error}=await sb.auth.signInWithPassword({email:$('#lcorreo').value.trim(),password:$('#lclave').value});
+  if(error){$('#lerr').textContent='Correo o contraseña incorrectos.';return}iniciar()};
+$('#lclave').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lbtn').click()});
+$('#salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
+
+const TABS=[['resumen','Resumen'],['ventas','Ventas'],['delivery','Delivery'],['meseros','Meseros'],['salon','Salón'],['proyeccion','Proyección'],['foodcost','Food cost'],['carta','Precios y recetas'],['hotel','Hotel']];
+function pintarTabs(){
+  const t=[...TABS];if(perfil.rol==='admin')t.push(['cargar','Cargar datos']);
+  $('#tabs').innerHTML=t.map(([k,l])=>`<button data-t="${k}" class="${k===tab?'on':''}">${l}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;pintarTabs();pintar()});
+}
+
+/* ---------- rango de fechas ---------- */
+async function ultimaFecha(){const {data}=await sb.from('fk_ventas').select('fecha').eq('cierre',false).order('fecha',{ascending:false}).limit(1);return data?.[0]?.fecha}
+async function rango(tipo){
+  const u=await ultimaFecha()||new Date().toISOString().slice(0,10);
+  let d,h;
+  if(tipo==='mes'){d=u.slice(0,8)+'01';const[y,m]=u.split('-');h=u.slice(0,8)+String(diasMes(+y,+m)).padStart(2,'0')}
+  else if(tipo==='7'){h=u;d=addDays(u,-6)}
+  else{const w=dow(u);h=w===0?u:addDays(u,-w);d=addDays(h,-6)}
+  $('#desde').value=d;$('#hasta').value=h;await cargar();
+}
+document.querySelectorAll('.rapido button').forEach(b=>b.onclick=()=>rango(b.dataset.r));
+$('#ver').onclick=()=>cargar();
+
+async function cargar(){
+  const d=$('#desde').value,h=$('#hasta').value;if(!d||!h)return;
+  $('#info').textContent='Cargando…';
+  const [{data,error},hz]=await Promise.all([sb.rpc('fk_panel',{desde:d,hasta:h}),sb.from('fk_hotel_desayunos').select('fecha,pax').gte('fecha',d).lte('fecha',h)]);
+  if(error){$('#info').textContent='No se pudo leer: '+error.message;return}
+  datos=prep(data,d,h);datos.hotelDias=new Map((hz.data||[]).map(x=>[x.fecha,+x.pax]));datos.hotelPax=[...datos.hotelDias.values()].reduce((a,b)=>a+b,0);
+  $('#info').textContent=datos.dias.length?`${datos.dias.length} días con venta en el rango`:'Sin datos en este rango';
+  if(tab!=='cargar')pintar();
+}
+
+/* ---------- cálculos ---------- */
+function prep(r,d,h){
+  const dias=r.dias.map(x=>({...x,salon:(x.venta||0)-(x.rappi||0)}));
+  const IGV=1.18;
+  const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+  const venta=sum(dias,'venta'),rappi=sum(dias,'rappi'),salon=venta-rappi,com=sum(dias,'comensales'),cuentas=sum(dias,'cuentas');
+  const hotelCons=r.cierre.reduce((s,x)=>s+(+x.neto||0),0);
+  // meta y hotel por mes dentro del rango
+  let meta=0,desayunos=0,desayunosUsd=0,desayunosCant=0,mesesCompletos=[];
+  const cierres=r.cierres||[];
+  for(let cur=d.slice(0,7);cur<=h.slice(0,7);){
+    const [y,m]=cur.split('-').map(Number),dm=diasMes(y,m);
+    const ini=`${cur}-01`,fin=`${cur}-${String(dm).padStart(2,'0')}`;
+    const a=d>ini?d:ini,b=h<fin?h:fin;
+    const dd=(new Date(b)-new Date(a))/864e5+1;
+    const c=cierres.find(x=>x.mes===ini);
+    if(c?.meta)meta+=c.meta*dd/dm;
+    if(dd===dm&&c){mesesCompletos.push(c);desayunosUsd+=+c.desayunos_hotel_usd||0;desayunos+=(+c.desayunos_hotel_usd||0)*(+c.tipo_cambio||0)/IGV;desayunosCant+=+c.desayunos_hotel_cant||0}
+    cur=m===12?`${y+1}-01`:`${y}-${String(m+1).padStart(2,'0')}`;
+  }
+  const total=venta+hotelCons+desayunos;
+  const diasRango=(new Date(h)-new Date(d))/864e5+1;
+  return {raw:r,d,h,diasRango,dias,venta,rappi,salon,com,cuentas,hotelCons,desayunos,desayunosUsd,desayunosCant,total,meta,mesesCompletos,cierres};
+}
+
+/* ---------- gráficos ---------- */
+const COL=['#257de0','#f47230','#00b894'];
+function limpiarCharts(){charts.forEach(c=>c.destroy());charts=[]}
+function linea(id,labels,series,opt={}){
+  const el=document.getElementById(id);if(!el)return;
+  const c=new Chart(el,{type:opt.bar?'bar':'line',data:{labels,datasets:series.map((s,i)=>({label:s.label,data:s.data,borderColor:s.color||COL[i],backgroundColor:s.color||COL[i],
+    borderWidth:2,pointRadius:labels.length>40?0:3,pointHoverRadius:5,tension:.25,borderDash:s.dash||[],fill:false,borderRadius:4,maxBarThickness:28,spanGaps:true}))},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:t=>`${t.dataset.label}: ${opt.pct?P(t.parsed.y):opt.num?N(t.parsed.y,opt.dec||0):S(t.parsed.y)}`}}},
+      scales:{x:{grid:{display:false},ticks:{color:'#6b7280',maxRotation:0,autoSkip:true}},
+        y:{beginAtZero:!opt.pct,grid:{color:'#eee9df'},ticks:{color:'#6b7280',callback:v=>opt.pct?P(v,0):opt.num?N(v):N(v)}}}}});
+  charts.push(c);
+}
+const leyenda=s=>`<div class="leyenda">${s.map((x,i)=>`<span><i style="background:${x.color||COL[i]};${x.dash?'height:0;border-top:2px dashed '+(x.color||COL[i]):''}"></i>${x.label}</span>`).join('')}</div>`;
+const kpi=(l,v,d='')=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
+const semaf=(v,ok,warn)=>v>=ok?'ok':v>=warn?'warn':'bad';
+
+function pintar(){
+  limpiarCharts();const v=$('#vista');
+  if(tab==='cargar')return vCargar(v);
+  if(tab==='carta')return vCarta(v);
+  if(tab==='proyeccion')return vProyeccion(v);
+  if(!datos||!datos.dias.length){v.innerHTML='<div class="card vacio">No hay ventas cargadas en este rango de fechas.</div>';if(tab!=='hotel')return}
+  ({resumen:vResumen,ventas:vVentas,delivery:vDelivery,meseros:vMeseros,salon:vSalon,foodcost:vFood,hotel:vHotel})[tab](v);
+}
+
+/* ---------- RESUMEN ---------- */
+function vResumen(v){
+  const x=datos,n=x.dias.length;
+  const prom=x.total/x.diasRango,tk=x.salon/x.cuentas,pc=x.salon/x.com,ratio=x.com/x.cuentas;
+  const hp=x.hotelPax||0,tc=(x.cierres.find(c=>c.tipo_cambio)||{}).tipo_cambio||0;
+  const ratioH=(x.com+hp)/x.cuentas,pcH=hp?(x.salon+hp*4*tc)/(x.com+hp):null;
+  const pm=x.meta?x.total/x.meta:null;
+  const comp=x.mesesCompletos.length?`<table><tr><th>¿Cómo se compone la venta?</th><th class="n">S/ neto</th><th class="n">%</th></tr>
+    <tr><td>Venta en salón</td><td class="n">${N(x.salon,2)}</td><td class="n">${P(x.salon/x.total)}</td></tr>
+    <tr><td>+ Rappi y pedidos sin mozo</td><td class="n">${N(x.rappi,2)}</td><td class="n">${P(x.rappi/x.total)}</td></tr>
+    <tr><td>+ Consumos de huéspedes cargados al hotel</td><td class="n">${N(x.hotelCons,2)}</td><td class="n">${P(x.hotelCons/x.total)}</td></tr>
+    <tr><td>+ Desayunos del hotel (US$ ${N(x.desayunosUsd,2)}, sin IGV)</td><td class="n">${N(x.desayunos,2)}</td><td class="n">${P(x.desayunos/x.total)}</td></tr>
+    <tr class="tot"><td>Venta total</td><td class="n">${N(x.total,2)}</td><td class="n">100%</td></tr></table>
+    <p class="nota">Lo del hotel se factura a fin de mes: por eso no entra en los promedios diarios, el ticket ni el per cápita.</p>`
+    :`<p class="nota">El rango no cubre un mes completo: se muestra solo la venta diaria del sistema. Lo del hotel se suma cuando eliges el mes entero.</p>`;
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi(x.mesesCompletos.length?'Venta total':'Venta del rango',S(x.total),x.meta?`meta ${S(x.meta)} · <span class="chip ${semaf(pm,1,.9)}">${P(pm)}</span>`:'')}
+    ${kpi('Promedio diario',S(prom),x.meta?`meta diaria ${S(x.meta/x.diasRango)} · <span class="chip ${semaf(prom/(x.meta/x.diasRango),1,.9)}">${P(prom/(x.meta/x.diasRango))}</span>`:'')}
+    ${kpi('Comensales',N(x.com+hp),hp?`${N(x.com)} en salón + ${N(hp)} desayunos del hotel · ${N(x.cuentas)} cuentas`:`${N(x.cuentas)} cuentas`)}
+    ${kpi('Ticket promedio',S(tk,2),'venta salón ÷ cuentas')}
+    ${kpi('Per cápita',hp?S(pcH,2):S(pc,2),hp?`con hotel · solo salón ${S(pc,2)}`:'venta salón ÷ comensales')}
+    ${kpi('Personas por mesa',N(hp?ratioH:ratio,2)+'x',`<span class="chip ${semaf(hp?ratioH:ratio,2.8,2.4)}">${(hp?ratioH:ratio)>=2.8?'verde':(hp?ratioH:ratio)>=2.4?'ámbar':'rojo'}</span> meta 2.8x${hp?` · solo salón ${N(ratio,2)}x`:''}`)}
+  </div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Venta por día</h3><p class="nota">S/ neto sin IGV ni RC, salón + Rappi (sin lo facturado al hotel a fin de mes)</p>
+      ${leyenda([{label:'Venta del día'},{label:'Meta diaria',color:'#B08D3E',dash:[6,4]}])}<div class="canvas"><canvas id="c1"></canvas></div></div>
+    <div class="card"><h3>Composición</h3>${comp}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Comensales y per cápita por día</h3><p class="nota">Con hotel = comensales de salón + desayunos de huéspedes (US$ 4 cada uno, sin IGV). El semáforo de personas por mesa va sobre el dato con hotel, como en la presentación.</p>
+    <div class="grid dos"><div>${leyenda([{label:'Comensales en salón'},{label:'Desayunos del hotel',color:COL[2]}])}<div class="canvas"><canvas id="c2"></canvas></div></div>
+    <div>${leyenda([{label:'Per cápita',color:COL[1]},{label:'Ticket promedio',color:COL[2]}])}<div class="canvas"><canvas id="c3"></canvas></div></div></div></div>`;
+  const L=x.dias.map(d=>`${DIAS[dow(d.fecha)]} ${fdate(d.fecha)}`);
+  const md=x.meta?x.meta/x.diasRango:null;
+  linea('c1',L,[{label:'Venta del día',data:x.dias.map(d=>d.venta)},{label:'Meta diaria',data:x.dias.map(()=>md),color:'#B08D3E',dash:[6,4]}]);
+  linea('c2',L,[{label:'Comensales en salón',data:x.dias.map(d=>d.comensales)},{label:'Desayunos del hotel',data:x.dias.map(d=>x.hotelDias?.get(d.fecha)??null),color:COL[2]}],{num:true});
+  linea('c3',L,[{label:'Per cápita',data:x.dias.map(d=>d.salon/d.comensales),color:COL[1]},{label:'Ticket promedio',data:x.dias.map(d=>d.salon/d.cuentas),color:COL[2]}]);
+}
+
+/* ---------- VENTAS ---------- */
+function vVentas(v){
+  const x=datos;
+  const porDow=[1,2,3,4,5,6,0].map(w=>{const a=x.dias.filter(d=>dow(d.fecha)===w);return{w,n:a.length,v:a.reduce((s,d)=>s+d.venta,0)/(a.length||1),p:a.reduce((s,d)=>s+(d.comensales||0),0)/(a.length||1)}});
+  const prods=x.raw.productos.filter(p=>p.familia!=='Rappi');
+  const tot=prods.reduce((s,p)=>s+p.neto,0);
+  const area=k=>x.dias.reduce((s,d)=>s+(d[k]||0),0);
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi('Alimentos',S(area('alimentos')),P(area('alimentos')/x.venta)+' de la venta')}
+    ${kpi('Bebidas sin alcohol',S(area('beb_sin')),P(area('beb_sin')/x.venta))}
+    ${kpi('Licores y cócteles',S(area('licores')),P(area('licores')/x.venta))}
+    ${kpi('Vinos y espumantes',S(area('vinos')),P(area('vinos')/x.venta))}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Venta por área, día a día</h3><p class="nota">Bebidas = sin alcohol + licores y cócteles + vinos</p>
+    ${leyenda([{label:'Alimentos'},{label:'Bebidas'},{label:'Rappi'}])}<div class="canvas"><canvas id="c1"></canvas></div></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Promedio por día de la semana</h3><p class="nota">Venta promedio de cada día en el rango</p><div class="canvas"><canvas id="c2"></canvas></div>
+      <table style="margin-top:8px"><tr><th></th>${porDow.map(d=>`<th class="n">${DIAS[d.w]}</th>`).join('')}</tr>
+      <tr><td>Venta</td>${porDow.map(d=>`<td class="n">${N(d.v)}</td>`).join('')}</tr>
+      <tr><td>Comensales</td>${porDow.map(d=>`<td class="n">${N(d.p)}</td>`).join('')}</tr>
+      <tr><td>Días</td>${porDow.map(d=>`<td class="n">${d.n}</td>`).join('')}</tr></table></div>
+    <div class="card"><h3>Productos vendidos en salón</h3><input class="buscar" id="bq" placeholder="Buscar plato o bebida…">
+      <div class="tabla" id="tp"></div></div>
+  </div>`;
+  const L=x.dias.map(d=>`${DIAS[dow(d.fecha)]} ${fdate(d.fecha)}`);
+  linea('c1',L,[{label:'Alimentos',data:x.dias.map(d=>d.alimentos)},{label:'Bebidas',data:x.dias.map(d=>(d.beb_sin||0)+(d.licores||0)+(d.vinos||0))},{label:'Rappi',data:x.dias.map(d=>d.rappi)}]);
+  linea('c2',porDow.map(d=>DIAS[d.w]),[{label:'Venta promedio',data:porDow.map(d=>d.v)}],{bar:true});
+  const pinta=q=>{const f=prods.filter(p=>!q||p.producto.toLowerCase().includes(q)).sort((a,b)=>b.neto-a.neto).slice(0,150);
+    $('#tp').innerHTML=`<table><tr><th>Producto</th><th>Familia</th><th class="n">Und.</th><th class="n">S/ neto</th><th class="n">%</th></tr>${f.map(p=>`<tr><td>${esc(p.producto)}</td><td>${esc(p.subgrupo)}</td><td class="n">${N(p.cantidad)}</td><td class="n">${N(p.neto)}</td><td class="n">${P(p.neto/tot)}</td></tr>`).join('')}</table>`};
+  pinta('');$('#bq').oninput=e=>pinta(e.target.value.toLowerCase());
+}
+
+/* ---------- DELIVERY ---------- */
+function vDelivery(v){
+  const x=datos,ped=x.dias.reduce((s,d)=>s+(d.pedidos_rappi||0),0);
+  const prods=x.raw.rappi_prod.sort((a,b)=>b.neto-a.neto);
+  const sub={};prods.forEach(p=>sub[p.subgrupo]=(sub[p.subgrupo]||0)+p.neto);
+  const subs=Object.entries(sub).sort((a,b)=>b[1]-a[1]);
+  const mejor=[...x.dias].sort((a,b)=>(b.rappi||0)-(a.rappi||0))[0];
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi('Venta Rappi',S(x.rappi),P(x.rappi/x.venta)+' de la venta')}
+    ${kpi('Pedidos',N(ped),`ticket ${S(x.rappi/ped,2)}`)}
+    ${kpi('Promedio diario',S(x.rappi/x.dias.length))}
+    ${kpi('Mejor día',S(mejor?.rappi),mejor?`${DIAS[dow(mejor.fecha)]} ${fdate(mejor.fecha)}`:'')}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Rappi día a día</h3><p class="nota">Venta neta según sistema (pedidos sin mozo)</p><div class="canvas"><canvas id="c1"></canvas></div></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Por familia</h3><table><tr><th>Familia</th><th class="n">S/ neto</th><th class="n">%</th></tr>${subs.map(([k,s])=>`<tr><td>${esc(k)}</td><td class="n">${N(s)}</td><td class="n">${P(s/x.rappi)}</td></tr>`).join('')}</table></div>
+    <div class="card"><h3>Lo más pedido</h3><div class="tabla"><table><tr><th>Producto</th><th class="n">Und.</th><th class="n">S/ neto</th></tr>${prods.map(p=>`<tr><td>${esc(p.producto.replace(/^\(R\)\s*/,''))}</td><td class="n">${N(p.cantidad)}</td><td class="n">${N(p.neto)}</td></tr>`).join('')}</table></div></div>
+  </div>`;
+  linea('c1',x.dias.map(d=>`${DIAS[dow(d.fecha)]} ${fdate(d.fecha)}`),[{label:'Rappi',data:x.dias.map(d=>d.rappi||0)}],{bar:true});
+}
+
+/* ---------- MESEROS ---------- */
+function semanas(d,h){const out=[];let a=d;while(a<=h){let b=addDays(a,(7-dow(a))%7);if(b>h)b=h;out.push([a,b]);a=addDays(b,1)}
+  if(out.length>1&&(new Date(out[0][1])-new Date(out[0][0]))/864e5<2){out[1][0]=out[0][0];out.shift()}
+  const u=out[out.length-1];if(out.length>1&&(new Date(u[1])-new Date(u[0]))/864e5<2){out[out.length-2][1]=u[1];out.pop()}return out}
+function vMeseros(v){
+  const x=datos,r=x.raw;
+  const mozos=[...new Set(r.mozo_dia.map(m=>m.mesero))].filter(m=>!NO_EQUIPO.has(m));
+  const fam={};r.mozo_fam.forEach(f=>{(fam[f.mesero]??={})[f.familia]=f});
+  const pax={};r.mozo_dia.forEach(m=>{const a=(pax[m.mesero]??={com:0,ped:0,ev:0,dias:new Set()});a.com+=+m.comensales||0;a.ped+=+m.pedidos||0;a.ev+=+m.neto_eval||0;if(!m.cierre&&(+m.neto_eval||0)>0)a.dias.add(m.fecha)});
+  const c=x.mesesCompletos[0];const nm=c?.mozos_evaluados||7;
+  const metaInd=x.meta/nm;
+  const filas=mozos.map(m=>{const e=FAMS.reduce((s,k)=>s+(fam[m]?.[k]?.neto||0),0);return{m,e,com:pax[m]?.com||0,ped:pax[m]?.ped||0,dias:pax[m]?.dias.size||0}})
+    .filter(f=>f.e>=5000).sort((a,b)=>b.e-a.e);
+  const tot=filas.reduce((s,f)=>s+f.e,0),tcom=filas.reduce((s,f)=>s+f.com,0);
+  const fuera=mozos.filter(m=>!filas.find(f=>f.m===m));
+  const noEval=Object.entries(fam).filter(([m])=>!NO_EQUIPO.has(m)).reduce((s,[m,o])=>s+(o['No evaluado']?.neto||0)+(filas.find(f=>f.m===m)||NO_EQUIPO.has(m)?0:FAMS.reduce((a,k)=>a+(o[k]?.neto||0),0)),0);
+  const bar=Object.values(fam.Bar||{}).reduce((s,o)=>s+o.neto,0);
+  const rap=Object.values(fam['SIN MOZO']||{}).reduce((s,o)=>s+o.neto,0);
+  const mixT={};FAMS.forEach(k=>mixT[k]=filas.reduce((s,f)=>s+(fam[f.m]?.[k]?.neto||0),0)/tot);
+  const sem=semanas(x.d,x.h);
+  const semV=(m,[a,b])=>{const ds=r.mozo_dia.filter(z=>z.mesero===m&&!z.cierre&&z.fecha>=a&&z.fecha<=b);return ds.reduce((s,z)=>s+(+z.neto_eval||0),0)/((new Date(b)-new Date(a))/864e5+1)};
+  v.innerHTML=`<div class="card"><h3>Ranking de meseros</h3><p class="nota">Venta neta de 6 familias evaluadas (desayunos, entradas, fondos, postres, bebidas sin y con alcohol). Meta individual ${S(metaInd)} = meta del rango ÷ ${nm} mozos. Verde ≥100% · ámbar 80–99% · rojo &lt;80%.</p>
+    <div class="tabla"><table><tr><th>Mozo</th><th class="n">Venta</th><th class="n">% meta</th><th class="n">PAX</th><th class="n">Per cápita</th><th class="n">Ticket</th><th class="n">Días</th><th class="n">S/ por día</th></tr>
+    ${filas.map((f,i)=>{const pm=f.e/metaInd;return`<tr><td>${i+1}. ${esc(f.m)}</td><td class="n">${N(f.e)}</td><td class="n"><span class="chip ${semaf(pm,1,.8)}">${P(pm)}</span></td><td class="n">${N(f.com)}</td><td class="n">${N(f.e/f.com,2)}</td><td class="n">${N(f.e/f.ped,2)}</td><td class="n">${f.dias}</td><td class="n">${N(f.e/(f.dias||1))}</td></tr>`}).join('')}
+    <tr class="tot"><td>Total equipo (${filas.length})</td><td class="n">${N(tot)}</td><td class="n">${P(tot/x.meta)}</td><td class="n">${N(tcom)}</td><td class="n">${N(tot/tcom,2)}</td><td></td><td></td><td></td></tr></table></div>
+    <p class="nota">Cuadre con el sistema: mozos ${S(tot)} + no evaluados ${S(noEval)} + Bar ${S(bar)} + Rappi ${S(rap)} = ${S(tot+noEval+bar+rap)}. Incluye las cuentas del hotel que atendió cada mozo cuando el rango toma el cierre de mes.</p></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Evolución por semana</h3><p class="nota">S/ por día de cada semana (venta de la semana ÷ días)</p>
+      <div class="tabla"><table><tr><th>Mozo</th>${sem.map((s,i)=>`<th class="n">S${i+1}<br><span style="font-weight:400">${fdate(s[0])}–${fdate(s[1])}</span></th>`).join('')}</tr>
+      ${filas.map(f=>`<tr><td>${esc(f.m)}</td>${sem.map(s=>`<td class="n">${N(semV(f.m,s))}</td>`).join('')}</tr>`).join('')}</table></div></div>
+    <div class="card"><h3>Venta diaria de un mozo frente al promedio del equipo</h3>
+      <select id="smz">${filas.map(f=>`<option>${esc(f.m)}</option>`).join('')}</select>
+      ${leyenda([{label:'Mozo elegido'},{label:'Promedio del equipo',color:'#B08D3E',dash:[6,4]}])}<div class="canvas"><canvas id="c1"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Mix de venta por mozo</h3><p class="nota">% de su venta evaluada por familia · mix ideal: entradas 22%, fondos 30%, postres 8%, bebidas sin alcohol 15%, con alcohol 25%</p>
+    <div class="tabla"><table><tr><th>Mozo</th>${FAMS.map(k=>`<th class="n">${k}</th>`).join('')}</tr>
+    ${filas.map(f=>`<tr><td>${esc(f.m)}</td>${FAMS.map(k=>{const p=(fam[f.m]?.[k]?.neto||0)/f.e,id=MIX_IDEAL[k];return`<td class="n">${P(p)}${id?` <span class="chip ${p>=id?'ok':p>=id*.8?'warn':'bad'}" style="font-size:10px">${p>=id?'▲':'▼'}</span>`:''}</td>`}).join('')}</tr>`).join('')}
+    <tr class="tot"><td>Equipo</td>${FAMS.map(k=>`<td class="n">${P(mixT[k])}</td>`).join('')}</tr>
+    <tr><td>Mix ideal</td>${FAMS.map(k=>`<td class="n">${MIX_IDEAL[k]?P(MIX_IDEAL[k],0):''}</td>`).join('')}</tr></table></div>
+    ${fuera.length?`<p class="nota">Con venta menor a S/ 5,000 en el rango (van en no evaluados) (no entran al ranking): ${fuera.map(esc).join(', ')}.</p>`:''}</div>`;
+  const fechas=x.dias.map(d=>d.fecha);
+  const dibuja=m=>{charts.forEach(c=>c.destroy());charts=[];
+    const val=f=>+(r.mozo_dia.find(z=>z.mesero===m&&z.fecha===f&&!z.cierre)?.neto_eval||0);
+    const eq=f=>{const a=r.mozo_dia.filter(z=>z.fecha===f&&!z.cierre&&filas.find(q=>q.m===z.mesero)&&(+z.neto_eval||0)>0);return a.reduce((s,z)=>s+(+z.neto_eval),0)/(a.length||1)};
+    linea('c1',fechas.map(f=>`${DIAS[dow(f)]} ${fdate(f)}`),[{label:m,data:fechas.map(f=>val(f)>=1?val(f):null)},{label:'Promedio del equipo',data:fechas.map(eq),color:'#B08D3E',dash:[6,4]}])};
+  if(filas.length){dibuja(filas[0].m);$('#smz').onchange=e=>dibuja(e.target.value)}
+}
+
+/* ---------- FOOD COST ---------- */
+function vFood(v){
+  const x=datos,r=x.raw;
+  const conR=r.productos.filter(p=>p.costo_unit!=null);
+  const netoR=conR.reduce((s,p)=>s+p.neto,0),costoR=conR.reduce((s,p)=>s+p.cantidad*p.costo_unit,0);
+  const netoT=r.productos.reduce((s,p)=>s+p.neto,0);
+  const fct=costoR/netoR;
+  const reales=x.mesesCompletos.filter(c=>c.inv_inicial!=null&&c.compras_costo!=null&&c.inv_final!=null);
+  const cv=reales.reduce((s,c)=>s+(+c.inv_inicial)+(+c.compras_costo)-(+c.inv_final),0);
+  const fcr=reales.length?cv/x.total:null;
+  const fam={};conR.forEach(p=>{const k=p.grupo==='Carta Rappi'?'Rappi':p.grupo;const a=(fam[k]??={n:0,c:0});a.n+=p.neto;a.c+=p.cantidad*p.costo_unit});
+  const altos=conR.filter(p=>p.neto>0).map(p=>({...p,fc:p.cantidad*p.costo_unit/p.neto,margen:p.neto-p.cantidad*p.costo_unit})).filter(p=>p.fc>.35&&p.neto>150).sort((a,b)=>b.neto-a.neto);
+  const top=conR.map(p=>({...p,margen:p.neto-p.cantidad*p.costo_unit,fc:p.cantidad*p.costo_unit/p.neto})).sort((a,b)=>b.margen-a.margen).slice(0,20);
+  const pd=r.producto_dia;
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi('Food cost real del mes',fcr!=null?P(fcr):'—',fcr!=null?`<span class="chip ${fcr<=.30?'ok':fcr<=.33?'warn':'bad'}">meta 30% · máx. 33%</span>`:'Se calcula con el cierre de inventario del mes completo')}
+    ${kpi('Food cost teórico',P(fct),'costo de receta × unidades vendidas ÷ venta')}
+    ${kpi('Venta con receta',P(netoR/netoT),'del total vendido tiene receta costeada')}
+    ${kpi('Margen bruto teórico',S(netoR-costoR),'venta con receta − costo de receta')}
+  </div>
+  ${reales.length?`<div class="card" style="margin-top:14px"><h3>Food cost real</h3><table>
+   <tr><th>Mes</th><th class="n">Inv. inicial</th><th class="n">+ Compras para costo</th><th class="n">− Inv. final</th><th class="n">= Costo de lo vendido</th><th class="n">Venta neta</th><th class="n">Food cost</th></tr>
+   ${reales.map(c=>{const cv=(+c.inv_inicial)+(+c.compras_costo)-(+c.inv_final);return`<tr><td>${MESN[+c.mes.slice(5,7)-1]} ${c.mes.slice(0,4)}</td><td class="n">${N(c.inv_inicial)}</td><td class="n">${N(c.compras_costo)}</td><td class="n">${N(c.inv_final)}</td><td class="n">${N(cv)}</td><td class="n">${N(x.total)}</td><td class="n">${P(cv/x.total)}</td></tr>`}).join('')}</table>
+   <p class="nota">Compras sin suministros, sin comida de personal, salidas a El Polo ni Gerencia General.</p></div>`:''}
+  <div class="card" style="margin-top:14px"><h3>Food cost teórico día a día</h3><p class="nota">Solo productos con receta costeada</p><div class="canvas"><canvas id="c1"></canvas></div></div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Por grupo</h3><table><tr><th>Grupo</th><th class="n">Venta</th><th class="n">Costo</th><th class="n">FC</th></tr>
+      ${Object.entries(fam).sort((a,b)=>b[1].n-a[1].n).map(([k,a])=>`<tr><td>${esc(k)}</td><td class="n">${N(a.n)}</td><td class="n">${N(a.c)}</td><td class="n">${a.n<1?'cortesía':`<span class="chip ${a.c/a.n<=.30?'ok':a.c/a.n<=.35?'warn':'bad'}">${P(a.c/a.n)}</span>`}</td></tr>`).join('')}</table></div>
+    <div class="card"><h3>Vendidos con food cost sobre 35%</h3><p class="nota">Platos y bebidas con más de S/ 150 de venta en el rango</p><div class="tabla"><table><tr><th>Producto</th><th class="n">Und.</th><th class="n">Venta</th><th class="n">FC</th></tr>
+      ${altos.map(p=>`<tr><td>${esc(p.producto)}</td><td class="n">${N(p.cantidad)}</td><td class="n">${N(p.neto)}</td><td class="n"><span class="chip bad">${P(p.fc)}</span></td></tr>`).join('')||'<tr><td colspan="4">Ninguno</td></tr>'}</table></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Los que más margen dejan</h3><div class="tabla"><table><tr><th>Producto</th><th class="n">Und.</th><th class="n">Venta</th><th class="n">Costo unit.</th><th class="n">FC</th><th class="n">Margen</th></tr>
+    ${top.map(p=>`<tr><td>${esc(p.producto)}</td><td class="n">${N(p.cantidad)}</td><td class="n">${N(p.neto)}</td><td class="n">${N(p.costo_unit,2)}</td><td class="n">${P(p.fc)}</td><td class="n">${N(p.margen)}</td></tr>`).join('')}</table></div></div>`;
+  pd.sort((a,b)=>a.fecha<b.fecha?-1:1);
+  linea('c1',pd.map(d=>`${DIAS[dow(d.fecha)]} ${fdate(d.fecha)}`),
+    [{label:'Food cost teórico',data:pd.map(d=>d.costo/d.neto_con_receta)},{label:'Meta 30%',data:pd.map(()=>.30),color:'#B08D3E',dash:[6,4]}],{pct:true});
+}
+
+/* ---------- CARTA Y RECETAS ---------- */
+let carta=null;
+async function vCarta(v){
+  v.innerHTML='<div class="card vacio">Cargando carta…</div>';
+  if(!carta){const {data,error}=await sb.from('fk_carta').select('*').order('n');if(error){v.innerHTML=`<div class="card vacio">${esc(error.message)}</div>`;return}carta=data}
+  if(!carta.length){v.innerHTML='<div class="card vacio">Todavía no se ha cargado el archivo de food cost.</div>';return}
+  const secs=[...new Set(carta.map(c=>c.seccion))];
+  const fc=c=>c.costo/(c.precio_carta/1.31);
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi('Productos en carta',N(carta.length))}
+    ${kpi('Food cost promedio de la carta',P(carta.filter(c=>c.costo>0).reduce((s,c)=>s+c.costo,0)/carta.filter(c=>c.costo>0).reduce((s,c)=>s+c.precio_carta/1.31,0)),'sobre precio sin IGV ni RC')}
+    ${kpi('Sobre 35% de food cost',N(carta.filter(c=>c.costo>0&&fc(c)>.35).length))}
+    ${kpi('Precio distinto en Inforest',N(carta.filter(c=>c.precio_inforest&&Math.abs(c.precio_inforest-c.precio_carta)>.01).length))}
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Lista de precios</h3><p class="nota">Toca un producto para ver su receta. Valor neto = precio ÷ 1.31 (sin IGV 18% ni RC 13%).</p>
+    <input class="buscar" id="bq" placeholder="Buscar…"> <select id="bs"><option value="">Todas las secciones</option>${secs.map(s=>`<option>${esc(s)}</option>`).join('')}</select>
+    <div class="tabla" id="tc"></div></div>
+  <div class="card oculto" id="rec" style="margin-top:14px"></div>`;
+  const pinta=()=>{const q=$('#bq').value.toLowerCase(),s=$('#bs').value;
+    const f=carta.filter(c=>(!s||c.seccion===s)&&(!q||(c.producto||'').toLowerCase().includes(q)));
+    $('#tc').innerHTML=`<table><tr><th>Sección</th><th>Producto</th><th class="n">Precio carta</th><th class="n">Valor neto</th><th class="n">Costo receta</th><th class="n">Food cost</th><th>Estado</th></tr>
+    ${f.map(c=>`<tr class="clic" data-c="${esc(c.codigo)}" data-p="${esc(c.producto)}"><td>${esc(c.seccion)}</td><td>${esc(c.producto)}</td><td class="n">${N(c.precio_carta,2)}</td><td class="n">${N(c.precio_carta/1.31,2)}</td><td class="n">${N(c.costo,2)}</td><td class="n">${c.costo>0?`<span class="chip ${fc(c)<=.30?'ok':fc(c)<=.35?'warn':'bad'}">${P(fc(c))}</span>`:'—'}</td><td>${esc(c.estado)}</td></tr>`).join('')}</table>`;
+    $('#tc').querySelectorAll('tr.clic').forEach(t=>t.onclick=()=>receta(t.dataset.c,t.dataset.p))};
+  pinta();$('#bq').oninput=pinta;$('#bs').onchange=pinta;
+}
+async function receta(cod,nom){
+  const el=$('#rec');el.classList.remove('oculto');el.innerHTML='Cargando receta…';
+  const {data}=await sb.from('fk_receta_insumos').select('*').eq('codigo',cod).order('id');
+  const c=carta.find(x=>x.codigo===cod);const tot=(data||[]).reduce((s,i)=>s+(+i.costo||0),0);
+  el.innerHTML=`<h3>${esc(nom)}</h3><p class="nota">Código ${esc(cod)} · ${data?.[0]?.area||''}</p>
+   ${data?.length?`<table><tr><th>Insumo</th><th class="n">Cantidad</th><th>Unidad</th><th class="n">Costo S/</th></tr>${data.map(i=>`<tr><td>${esc(i.insumo)}</td><td class="n">${N(i.cantidad,2)}</td><td>${esc(i.unidad)}</td><td class="n">${N(i.costo,2)}</td></tr>`).join('')}
+   <tr class="tot"><td>Costo total</td><td></td><td></td><td class="n">${N(tot,2)}</td></tr>
+   ${c?`<tr><td>Precio carta · valor neto</td><td></td><td></td><td class="n">${N(c.precio_carta,2)} · ${N(c.precio_carta/1.31,2)}</td></tr><tr><td>Food cost</td><td></td><td></td><td class="n">${P(tot/(c.precio_carta/1.31))}</td></tr>`:''}</table>`:'<p class="nota">Este producto no tiene ficha de receta (venta directa o sin receta).</p>'}`;
+  el.scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- HOTEL ---------- */
+async function vHotel(v){
+  const x=datos;if(!x){v.innerHTML='';return}
+  const {data:dz}=await sb.from('fk_hotel_desayunos').select('*').gte('fecha',x.d).lte('fecha',x.h).order('fecha');
+  const des=dz||[];const paxD=des.reduce((s,d)=>s+(+d.pax||0),0);
+  const usdD=des.reduce((s,d)=>s+(+d.pax)*(+d.precio_usd)*(1+(+d.igv)),0);
+  const porDow=[1,2,3,4,5,6,0].map(w=>{const a=des.filter(d=>dow(d.fecha)===w);return{w,v:a.reduce((s,d)=>s+(+d.pax),0)/(a.length||1)}});
+  const porMozo={};(x?.raw.cierre||[]).forEach(c=>porMozo[c.mesero]=(porMozo[c.mesero]||0)+(+c.neto));
+  const cs=x?.cierres||[];
+  v.innerHTML=`<div class="grid kpis">
+    ${kpi('Desayunos del hotel',x.mesesCompletos.length?S(x.desayunos):'—',x.mesesCompletos.length?`US$ ${N(x.desayunosUsd,2)} × T.C., sin IGV`:'Elige un mes completo')}
+    ${kpi('Desayunos servidos',paxD?N(paxD):(x.desayunosCant?N(x.desayunosCant):'—'),paxD?`${N(paxD/(des.length||1),1)} por día · US$ ${N(usdD,2)} con IGV`:'Pega la cantidad por día en Cargar datos')}
+    ${kpi('Consumos de huéspedes',S(x.hotelCons),'cuentas cargadas a la habitación, facturadas a fin de mes')}
+    ${kpi('Total facturado al hotel',S(x.hotelCons+x.desayunos),P((x.hotelCons+x.desayunos)/x.total)+' de la venta total')}
+  </div>
+  <div class="grid dos" style="margin-top:14px">
+    <div class="card"><h3>Cierres por mes</h3><table><tr><th>Mes</th><th class="n">Desayunos US$</th><th class="n">T.C.</th><th class="n">S/ sin IGV</th><th class="n">Cantidad</th></tr>
+      ${cs.map(c=>`<tr><td>${MESN[+c.mes.slice(5,7)-1]} ${c.mes.slice(0,4)}</td><td class="n">${N(c.desayunos_hotel_usd,2)}</td><td class="n">${N(c.tipo_cambio,3)}</td><td class="n">${N((c.desayunos_hotel_usd||0)*(c.tipo_cambio||0)/1.18,2)}</td><td class="n">${c.desayunos_hotel_cant?N(c.desayunos_hotel_cant):'—'}</td></tr>`).join('')||'<tr><td colspan="5">Sin cierres en el rango</td></tr>'}</table>
+      <p class="nota">Los desayunos de habitación salen del sistema a costo 0 y se facturan al hotel en dólares a fin de mes.</p></div>
+    <div class="card"><h3>Desayunos de huéspedes por día</h3><p class="nota">Cantidad de desayunos de habitación (US$ 4 + IGV cada uno)</p><div class="canvas"><canvas id="c1"></canvas></div>
+      <table style="margin-top:8px"><tr><th>Promedio</th>${porDow.map(d=>`<th class="n">${DIAS[d.w]}</th>`).join('')}</tr><tr><td>Desayunos</td>${porDow.map(d=>`<td class="n">${N(d.v,1)}</td>`).join('')}</tr></table></div>
+    <div class="card"><h3>Consumos de huéspedes por mozo</h3><table><tr><th>Mozo</th><th class="n">S/ neto</th></tr>
+      ${Object.entries(porMozo).sort((a,b)=>b[1]-a[1]).map(([m,s])=>`<tr><td>${esc(m)}</td><td class="n">${N(s,2)}</td></tr>`).join('')||'<tr><td colspan="2">Se ve al elegir un mes con cierre cargado</td></tr>'}</table></div>
+  </div>`;
+  if(des.length)linea('c1',des.map(d=>`${DIAS[dow(d.fecha)]} ${fdate(d.fecha)}`),[{label:'Desayunos',data:des.map(d=>+d.pax)}],{bar:true,num:true});
+}
+
+/* ---------- CARGAR DATOS (solo administrador) ---------- */
+function vCargar(v){
+  v.innerHTML=`<div class="grid dos">
+   <div class="card"><h3>1. Venta diaria por mozo</h3><p class="nota">Inforest → Analítico de Productos por Meseros, un archivo por día (.xls). Puedes subir varios días juntos. Si subes un día que ya estaba, se reemplaza.</p>
+     <div class="carga"><input type="file" id="f1" accept=".xls,.xlsx" multiple><br><button class="prim" id="b1" style="margin-top:10px">Cargar días</button></div><div class="log" id="l1"></div></div>
+   <div class="card"><h3>2. Cierre del mes (paloteo del mes completo)</h3><p class="nota">El mismo reporte, del día 1 al último del mes. Se usa cuando ya están cargados todos los días: lo que falte frente a los días (las cuentas del hotel que se cierran a fin de mes) se suma al último día.</p>
+     <div class="carga"><input type="file" id="f2" accept=".xls,.xlsx"><br><button class="prim" id="b2" style="margin-top:10px">Cargar cierre</button></div><div class="log" id="l2"></div></div>
+   <div class="card"><h3>3. Recetas y lista de precios</h3><p class="nota">Tu archivo FOOD_COST_FKLN (.xlsx). Reemplaza recetas, carta e insumos.</p>
+     <div class="carga"><input type="file" id="f3" accept=".xlsx"><br><button class="prim" id="b3" style="margin-top:10px">Cargar food cost</button></div><div class="log" id="l3"></div></div>
+   <div class="card"><h3>4. Datos del cierre del mes</h3><p class="nota">Lo que no sale de Inforest: meta, desayunos del hotel e inventarios.</p>
+     <div class="form2"><div><label>Mes</label><input type="month" id="cm"></div><div><label>Meta de venta (S/)</label><input id="c_meta" type="number" step="any"></div>
+     <div><label>Mozos evaluados</label><input id="c_mozos" type="number"></div><div><label>Desayunos hotel (US$)</label><input id="c_usd" type="number" step="any"></div>
+     <div><label>Tipo de cambio</label><input id="c_tc" type="number" step="any"></div><div><label>Cantidad de desayunos</label><input id="c_cant" type="number" step="any"></div>
+     <div><label>Inventario inicial (S/)</label><input id="c_ii" type="number" step="any"></div><div><label>Compras para costo (S/)</label><input id="c_cc" type="number" step="any"></div>
+     <div><label>Inventario final (S/)</label><input id="c_if" type="number" step="any"></div></div>
+     <button class="oro" id="b4" style="margin-top:12px">Guardar cierre</button> <span class="log" id="l4"></span>
+     <h3 style="margin-top:18px">Desayunos del hotel por día</h3><p class="nota">Copia desde tu Excel las filas de FECHA y PAX (por ejemplo "1-nov 37") y pégalas aquí. Precio: US$ 4 + IGV. Usa el mes elegido arriba.</p>
+     <textarea id="tdes" rows="6" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px" placeholder="1-nov	37&#10;2-nov	36&#10;…"></textarea>
+     <button class="oro" id="b5" style="margin-top:8px">Guardar desayunos</button> <span class="log" id="l5"></span></div>
+  </div>
+  <div class="grid dos" style="margin-top:14px">
+   <div class="card"><h3>5. Archivos de proyección</h3><p class="nota">Tus archivos FKLN_Proyeccion_Ventas_GRAL (.xlsx). Puedes subir varios: cada uno queda como proyección congelada de su semana, y del más reciente se toma la historia desde setiembre, el área de producción de cada plato y los días no válidos. Normalmente se sube una sola vez.</p>
+     <div class="carga"><input type="file" id="f5" accept=".xlsx" multiple><br><button class="prim" id="b5b" style="margin-top:10px">Cargar proyecciones</button></div><div class="log" id="l5b"></div></div>
+   <div class="card"><h3>6. Marcaciones de mozos</h3><p class="nota">Tu archivo de Marcación y resumen de meseros (.xlsx) con la pestaña Detalle_Turnos ya corregida. Reemplaza los turnos de esas fechas.</p>
+     <div class="carga"><input type="file" id="f6" accept=".xlsx"><br><button class="prim" id="b6" style="margin-top:10px">Cargar marcaciones</button></div><div class="log" id="l6"></div></div>
+   <div class="card"><h3>7. Mesas del mes</h3><p class="nota">Tu archivo de Resultados de salón (.xlsx), pestaña "Zonas y mesas". Reemplaza las mesas de ese mes.</p>
+     <div class="carga"><input type="file" id="f7" accept=".xlsx"><br><button class="prim" id="b7" style="margin-top:10px">Cargar mesas</button></div><div class="log" id="l7"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Últimas cargas</h3><div id="hist" class="tabla"></div></div>`;
+  const campos={c_meta:'meta',c_mozos:'mozos_evaluados',c_usd:'desayunos_hotel_usd',c_tc:'tipo_cambio',c_cant:'desayunos_hotel_cant',c_ii:'inv_inicial',c_cc:'compras_costo',c_if:'inv_final'};
+  const leerCierre=async()=>{const m=$('#cm').value;if(!m)return;const {data}=await sb.from('fk_cierre_mes').select('*').eq('mes',m+'-01').maybeSingle();
+    for(const[id,k]of Object.entries(campos))$('#'+id).value=data?.[k]??''};
+  $('#cm').value=($('#desde').value||'').slice(0,7);leerCierre();$('#cm').onchange=leerCierre;
+  $('#b4').onclick=async()=>{const m=$('#cm').value;if(!m){$('#l4').textContent='Elige el mes.';return}
+    const row={mes:m+'-01',actualizado:new Date().toISOString()};for(const[id,k]of Object.entries(campos)){const val=$('#'+id).value;row[k]=val===''?null:+val}
+    const {error}=await sb.from('fk_cierre_mes').upsert(row);$('#l4').textContent=error?'Error: '+error.message:'Guardado ✓';
+    if(!error){await registro('cierre',`Datos de cierre ${m}`,1);cargar()}};
+  $('#b5').onclick=async()=>{const m=$('#cm').value,L=$('#l5');if(!m){L.textContent='Elige el mes arriba.';return}
+    const [y,mm]=m.split('-').map(Number);const filas=[];
+    for(const ln of $('#tdes').value.split(/\n/)){const t=ln.match(/(\d{1,2})[-\/](\w{3})\S*\s+(\d+)/i);if(!t)continue;
+      const mesTxt=t[2].toLowerCase();const mn={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,set:9,sep:9,oct:10,nov:11,dic:12}[mesTxt]||+mesTxt;
+      if(mn!==mm)continue;filas.push({fecha:`${y}-${String(mm).padStart(2,'0')}-${t[1].padStart(2,'0')}`,pax:+t[3],precio_usd:4,igv:.18})}
+    if(!filas.length){L.textContent='No encontré filas de ese mes. Revisa que tengan la fecha (1-nov) y la cantidad.';return}
+    const {error}=await sb.from('fk_hotel_desayunos').upsert(filas);if(error){L.textContent='Error: '+error.message;return}
+    const pax=filas.reduce((s,f)=>s+f.pax,0),usd=pax*4*1.18;
+    await sb.from('fk_cierre_mes').upsert({mes:m+'-01',desayunos_hotel_cant:pax,desayunos_hotel_usd:+usd.toFixed(2),actualizado:new Date().toISOString()});
+    $('#c_cant').value=pax;$('#c_usd').value=usd.toFixed(2);
+    L.textContent=`Guardado ✓ ${filas.length} días · ${pax} desayunos · US$ ${N(usd,2)}`;await registro('hotel',`Desayunos del hotel ${m}`,filas.length);cargar()};
+  $('#b5b').onclick=()=>subirProyecciones();$('#b6').onclick=()=>subirMarcacion();$('#b7').onclick=()=>subirMesas();
+  $('#b1').onclick=()=>subirDias();$('#b2').onclick=()=>subirCierre();$('#b3').onclick=()=>subirFood();
+  historial();
+}
+async function historial(){const {data}=await sb.from('fk_cargas').select('*').order('creado',{ascending:false}).limit(30);
+  $('#hist').innerHTML=`<table><tr><th>Fecha</th><th>Qué se cargó</th><th class="n">Filas</th></tr>${(data||[]).map(c=>`<tr><td>${new Date(c.creado).toLocaleString('es-PE')}</td><td>${esc(c.detalle)}</td><td class="n">${N(c.filas)}</td></tr>`).join('')}</table>`}
+const registro=(tipo,detalle,filas)=>sb.from('fk_cargas').insert({tipo,detalle,filas});
+async function insertarLotes(tabla,filas,log){for(let i=0;i<filas.length;i+=500){const {error}=await sb.from(tabla).insert(filas.slice(i,i+500));if(error)throw error;if(log)log(`  ${Math.min(i+500,filas.length)}/${filas.length}`)}}
+const leerArchivo=f=>f.arrayBuffer().then(b=>XLSX.read(b));
+async function subirDias(){
+  const fs=[...$('#f1').files],L=$('#l1');if(!fs.length){L.textContent='Elige uno o más archivos.';return}
+  L.textContent='';const log=t=>{L.textContent+=t+'\n';L.scrollTop=1e9};let ok=0;
+  for(const f of fs){
+    try{const r=leerMeseros(XLSX,await leerArchivo(f));
+      if(r.desde!==r.hasta){log(`✗ ${f.name}: trae varios días (${r.desde} al ${r.hasta}). Para eso usa "Cierre del mes".`);continue}
+      const d=r.desde;
+      let e=(await sb.from('fk_ventas').delete().eq('fecha',d).eq('cierre',false)).error;if(e)throw e;
+      e=(await sb.from('fk_mesero_dia').delete().eq('fecha',d).eq('cierre',false)).error;if(e)throw e;
+      await insertarLotes('fk_ventas',r.productos.map(p=>({...p,fecha:d,cierre:false})));
+      await insertarLotes('fk_mesero_dia',r.meseros.map(m=>({...m,fecha:d,cierre:false})));
+      const tot=r.productos.reduce((s,p)=>s+p.neto,0);
+      log(`✓ ${d}: ${r.productos.length} productos · ${S(tot,2)}`);await registro('dia',`Venta del ${d} (${f.name})`,r.productos.length);ok++;
+    }catch(err){log(`✗ ${f.name}: ${err.message}`)}
+  }
+  log(`Listo: ${ok} de ${fs.length} archivos.`);cargar();historial();
+}
+async function subirCierre(){
+  const f=$('#f2').files[0],L=$('#l2');if(!f){L.textContent='Elige el archivo.';return}
+  L.textContent='';const log=t=>{L.textContent+=t+'\n'};
+  try{const r=leerMeseros(XLSX,await leerArchivo(f));
+    const [y,m]=r.desde.split('-').map(Number),dm=diasMes(y,m),fin=`${r.desde.slice(0,8)}${String(dm).padStart(2,'0')}`;
+    if(r.desde.slice(8)!=='01'||r.hasta!==fin)throw new Error(`El archivo va del ${r.desde} al ${r.hasta}; tiene que ser del 1 al ${dm} del mes.`);
+    const {data:ag,error}=await sb.rpc('fk_agregado_mes',{desde:r.desde,hasta:fin});if(error)throw error;
+    if(ag.dias<dm)log(`Ojo: solo hay ${ag.dias} de ${dm} días cargados. Lo que falte se sumará al último día.`);
+    const k=p=>[p.mesero,p.grupo,p.subgrupo].join('|');
+    const mes=new Map();r.productos.forEach(p=>{const a=mes.get(k(p));if(a)a.neto+=p.neto;else mes.set(k(p),{mesero:p.mesero,grupo:p.grupo,subgrupo:p.subgrupo,neto:p.neto})});
+    ag.ventas.forEach(p=>{const a=mes.get(k(p));if(a)a.neto-=+p.neto;else mes.set(k(p),{mesero:p.mesero,grupo:p.grupo,subgrupo:p.subgrupo,neto:-p.neto})});
+    const filas=[...mes.values()].filter(x=>Math.abs(x.neto)>0.005).map(x=>({fecha:fin,mesero:x.mesero,grupo:x.grupo,subgrupo:x.subgrupo,producto:'Cuentas del hotel facturadas a fin de mes',tipo:null,familia:familia(x.grupo,x.subgrupo),cantidad:0,neto:x.neto,cierre:true}));
+    const px=new Map(r.meseros.map(m=>[m.mesero,{...m}]));ag.pax.forEach(p=>{const a=px.get(p.mesero)||{mesero:p.mesero,comensales:0,pedidos:0};a.comensales-=+p.comensales;a.pedidos-=+p.pedidos;px.set(p.mesero,a)});
+    const fp=[...px.values()].filter(x=>Math.abs(x.comensales)+Math.abs(x.pedidos)>0).map(x=>({...x,fecha:fin,cierre:true}));
+    let e=(await sb.from('fk_ventas').delete().gte('fecha',r.desde).lte('fecha',fin).eq('cierre',true)).error;if(e)throw e;
+    e=(await sb.from('fk_mesero_dia').delete().gte('fecha',r.desde).lte('fecha',fin).eq('cierre',true)).error;if(e)throw e;
+    await insertarLotes('fk_ventas',filas);await insertarLotes('fk_mesero_dia',fp);
+    const totMes=r.productos.reduce((s,p)=>s+p.neto,0),dif=filas.reduce((s,p)=>s+p.neto,0);
+    await sb.from('fk_cierre_mes').upsert({mes:r.desde,venta_sistema:+totMes.toFixed(2),actualizado:new Date().toISOString()});
+    log(`✓ Venta del mes según sistema: ${S(totMes,2)}\n  Ya estaba en los días: ${S(totMes-dif,2)}\n  Cuentas cerradas a fin de mes: ${S(dif,2)}`);
+    await registro('cierre',`Cierre de ${MESN[m-1]} ${y} (${f.name})`,filas.length);cargar();historial();
+  }catch(err){log('✗ '+err.message)}
+}
+async function subirFood(){
+  const f=$('#f3').files[0],L=$('#l3');if(!f){L.textContent='Elige el archivo.';return}
+  L.textContent='Leyendo el archivo (puede tardar unos segundos)…\n';const log=t=>{L.textContent+=t+'\n'};
+  try{const buf=await f.arrayBuffer();const t=XLSX.read(buf,{bookSheets:true});
+    const hojas=t.SheetNames.filter(n=>['RESUMEN','RECETARIO COCINA','RECETARIO BAR'].includes(n)||(/^CARTA /i.test(n)&&!/ACTUAL/i.test(n)));
+    const r=leerFoodCost(XLSX,XLSX.read(buf,{sheets:hojas}));
+    if(!r.recetas.length)throw new Error('No encontré recetas en la hoja RESUMEN.');
+    log(`${r.recetas.length} recetas · ${r.carta.length} productos de carta (${r.hojaCarta||'sin hoja de carta'}) · ${r.insumos.length} líneas de insumos`);
+    for(const tb of ['fk_receta_insumos','fk_carta','fk_recetas']){const {error}=await sb.from(tb).delete().not(tb==='fk_carta'?'n':tb==='fk_recetas'?'codigo':'id','is',null);if(error)throw error}
+    await insertarLotes('fk_recetas',r.recetas);await insertarLotes('fk_carta',r.carta);await insertarLotes('fk_receta_insumos',r.insumos);
+    carta=null;log('✓ Listo');await registro('foodcost',`Food cost: ${f.name}`,r.recetas.length);cargar();historial();
+  }catch(err){log('✗ '+err.message)}
+}
+
+sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){perfil=null}});
+iniciar();
+</script>
+</body>
+</html>
